@@ -570,17 +570,16 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     } while (match(p, T_COMMA));
                     expect(p, T_RPAREN, "expected ')' after parameters");
                 }
+                if (is_dodef) ++p->dodef_depth;
                 if (match(p, T_LBRACE)) {
-                    if (is_dodef) ++p->dodef_depth;
                     stmt->as.function.body = parse_block(p, false, true);
-                    if (is_dodef) --p->dodef_depth;
                     expect(p, T_RBRACE, "expected '}' after function body");
                 } else {
-                    /* Keep existing Y-family source working while braces become the
-                       canonical Y++ spelling for newly written functions. */
+                    /* Keep existing Y-family block endings available for dodef bodies. */
                     stmt->as.function.body = parse_block(p, false, false);
                     expect_keyword(p, "done");
                 }
+                if (is_dodef) --p->dodef_depth;
             }
         } else if (match_keyword(p, "class")) {
             Token name = *peek(p);
