@@ -553,9 +553,15 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     } while (match(p, T_COMMA));
                     expect(p, T_RPAREN, "expected ')' after parameters");
                 }
-                expect(p, T_LBRACE, "expected '{' before function body");
-                stmt->as.function.body = parse_block(p, false, true);
-                expect(p, T_RBRACE, "expected '}' after function body");
+                if (match(p, T_LBRACE)) {
+                    stmt->as.function.body = parse_block(p, false, true);
+                    expect(p, T_RBRACE, "expected '}' after function body");
+                } else {
+                    /* Keep existing Y-family source working while braces become the
+                       canonical Y++ spelling for newly written functions. */
+                    stmt->as.function.body = parse_block(p, false, false);
+                    expect_keyword(p, "done");
+                }
             }
         } else if (match_keyword(p, "class")) {
             Token name = *peek(p);
