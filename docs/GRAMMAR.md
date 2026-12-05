@@ -19,9 +19,11 @@ Y++ source currently executes top-level statements in order; it does not yet req
 - `yin || variable ||` reads one line into a variable without displaying a prompt.
 - `yin || "prompt" || variable ||` displays a prompt, then reads one line into the variable.
 - Both `yin` forms require `!#entryuse <inout>`; input is stored as a string.
-- Both `yin` forms require `!#entryuse <inout>`; input is stored as a string.
 - `lineread(yin || variable;)` performs the input operation and captures its result directly into the named variable, which can then be used by `yout`.
 - The prompted capture form is `lineread(yin || "prompt" || variable;)`.
+- `yout` accepts multiple stream segments on one line, for example `yout || "Age: " || age || finl`.
+- `!#entryuse <inout>` enables `yin`, `yout`, and `lineread`.
+- Other embedded entry packages are `core`, `math`, `mathx`, `string`, `strings`, `stringx`, `convert` / `conversion`, `logic`, `geometry`, `geometry3d`, `physics`, `statistics`, `testing`, and `validation`. The `string` entry loads both `strings` and `stringx`.
 - `stat expression` sets the process exit status. It must be an integer from 0 through 255.
 - Use `input()` or `!#inptype("prompt")` for input.
 
