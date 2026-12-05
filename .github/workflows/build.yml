@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: theprojectcreatorof2amthoughts/Y_
-          ref: main
+          ref: chore/rename-ysrc-ysrm-extensions
           path: Y_
       - name: Build with Make
         run: make -j2
