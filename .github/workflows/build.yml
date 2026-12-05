@@ -9,6 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: theprojectcreatorof2amthoughts/Y_
+          path: Y_
+      - uses: actions/checkout@v4
       - name: Build with Make
         run: make -j2
       - name: Runtime integration test
@@ -22,6 +26,13 @@ jobs:
           ./ylang++ --show-lib std/math.hlypp
       - name: Input directive test
         run: printf 'input-ok\n' | ./ylang++ examples/input.ycpp | grep -q 'input-ok'
+      - name: Build a Y_ module and load it from Y++
+        run: |
+          make -C Y_
+          ./Y_/gyy --module Y_/examples/interop_module.yc -o build/interop_module.ycm
+          ./ylang++ --y-module ./build/interop_module.ycm examples/interop_host.ycpp | tee y-module-output.txt
+          grep -q "Hello from a separately compiled Y_ module" y-module-output.txt
+          grep -q "Hello from the Y++ program" y-module-output.txt
       - name: Native compiler smoke test
         run: |
           ./gy++ examples/hello.ycpp -o build/hello-native
