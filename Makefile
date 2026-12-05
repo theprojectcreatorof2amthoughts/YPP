@@ -65,4 +65,4 @@ test-ypp-identity: ylang++
 
 .PHONY: test-classes
 test-classes: ylang++
-\t@sh tests/test_classes.sh
+	@sh tests/test_classes.sh
