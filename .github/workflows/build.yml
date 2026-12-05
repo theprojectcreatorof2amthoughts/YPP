@@ -52,17 +52,33 @@ jobs:
           grep -q "Hello from the Y++ program" y-module-output.txt
       - name: Native compiler smoke test
         run: |
-          ./gy++ examples/hello.ysrpp -o build/hello-native
-          ./build/hello-native
-          ./gy++ examples/hello.ysrpp -c -o build/hello-native.ysro
+          ./gy++ tests/native/hello.ysrpp -o build/hello-native
+          ./build/hello-native | grep -q 'native-ypp-ok'
+          ./gy++ tests/native/hello.ysrpp -c -o build/hello-native.ysro
           test -f build/hello-native.ysro
           readelf -h build/hello-native.ysro | grep -q 'REL (Relocatable file)'
           ./gy++ build/hello-native.ysro -o build/hello-object-linked
           ./build/hello-object-linked
-          ./gy++ tests/objects/helper.ysrpp -c -o build/helper.ysro
-          ./gy++ tests/objects/main.ysrpp -c -o build/main.ysro
+          ./gy++ tests/native/helper.ysrpp -c -o build/helper.ysro
+          ./gy++ tests/native/main.ysrpp -c -o build/main.ysro
           ./gy++ build/helper.ysro build/main.ysro -o build/multi-object-linked
-          ./build/multi-object-linked | grep -q '^42$'
+          ./build/multi-object-linked | grep -q '^42
+          ./ylang++ --check tests/y_import_program.ysrpp
+          if ./ylang++ --check tests/y_import_without_enable.ysrpp; then echo 'Y import unexpectedly allowed without enablement'; exit 1; fi
+          ./ylang++ tests/y_import_program.ysrpp | grep -q '81'
+          ./gy++ tests/y_import_program.ysrpp -o build/y-import-native
+          ./build/y-import-native | grep -q '81'
+  cmake-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build-cmake
+      - name: Build
+        run: cmake --build build-cmake --parallel 2
+      - name: Runtime smoke test
+        run: ./build-cmake/ylang++ examples/hello.ysrpp
+
           ./ylang++ --check tests/y_import_program.ysrpp
           if ./ylang++ --check tests/y_import_without_enable.ysrpp; then echo 'Y import unexpectedly allowed without enablement'; exit 1; fi
           ./ylang++ tests/y_import_program.ysrpp | grep -q '81'
