@@ -45,6 +45,42 @@ stash value = memread(!$buffer, index)
 
 Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop.
 
+## Classes and objects
+
+~~~text
+class Counter
+    stash value = 0
+    define init(start)
+        this.value = start
+    done
+    define add(amount)
+        this.value = this.value + amount
+        give this.value
+    done
+done
+
+class BonusCounter extends Counter
+    define add(amount)
+        this.value = this.value + amount * 2
+        give this.value
+    done
+done
+
+stash counter = Counter(10)
+yout || counter.add(5) || finl
+yout || counter.value || finl
+~~~
+
+- `class Name ... done` declares a class.
+- `class Child extends Parent ... done` declares a single-inheritance relationship.
+- `stash field = value` inside a class body initializes a per-instance field.
+- `define method(parameters) ... done` declares an instance method.
+- `define init(parameters) ... done` is the optional constructor; class calls create instances and pass constructor arguments to `init`.
+- `this.field` reads or assigns a field on the current instance.
+- `object.method(arguments)` invokes a method. Child methods override inherited methods.
+
+Class bodies initialize parent-to-child. Fields and methods currently share the instance namespace; explicit public/private/protected access control, static members, destructors, multiple inheritance, and virtual annotations are not implemented yet. Object lifetimes are managed by the runtime; deterministic RAII/destructor semantics are a future milestone.
+
 ## Values and operators
 
 Values are void, numbers, strings, yes, no, functions, and memory buffers. void and no are falsey; other values are truthy.
