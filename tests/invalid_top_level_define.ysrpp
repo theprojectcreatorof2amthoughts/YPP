@@ -1,0 +1,4 @@
+## A define helper is invalid outside a dodef function or class body.
+define forbidden() {
+    give 1;
+}
