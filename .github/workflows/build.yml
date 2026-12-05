@@ -35,6 +35,8 @@ jobs:
         run: sh tests/test_yin.sh
       - name: Y++ lineread capture test
         run: sh tests/test_lineread.sh
+      - name: Y++ standard entry package test
+        run: sh tests/test_entryuse.sh
       - name: Build a Y_ module and load it from Y++
         run: |
           make -C Y_
