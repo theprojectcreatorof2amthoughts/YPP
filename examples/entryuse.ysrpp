@@ -1,0 +1,6 @@
+!#entryuse <mathx>
+!#entryuse <string>
+
+yout || "5! = " || mathx_factorial(5) || finl;
+yout || "Reverse: " || stringx_reverse("Y++") || finl;
+stat 0;
