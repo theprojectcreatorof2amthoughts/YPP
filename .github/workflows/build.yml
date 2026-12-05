@@ -37,6 +37,8 @@ jobs:
         run: sh tests/test_lineread.sh
       - name: Y++ standard entry package test
         run: sh tests/test_entryuse.sh
+      - name: Y++ ytd syntax entries test
+        run: sh tests/test_ytd_entries.sh
       - name: Build a Y_ module and load it from Y++
         run: |
           make -C Y_

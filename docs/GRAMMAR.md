@@ -125,3 +125,14 @@ String indexing and lengths are byte-based. Memory allocation is capped at 16 Mi
 A host C++ program includes ypp/bridge.h, registers callbacks with ypp_register_native, then starts the runtime. Native callbacks can exchange void, number, string, and boolean values. See the README for a complete example.
 
 Y++ remains experimental and does not claim C++ source compatibility or full C++26 conformance.
+
+
+## Syntax entries
+
+Every entry-provided operation is qualified with \`ytd::\`.
+
+- \`!#entryuse <inout>\`: enables \`ytd::yout\`, \`ytd::yin\`, and \`ytd::lineread\`.
+- \`!#entryuse <filsv>\`: enables \`ytd::filsv || filename;\` to create an empty file. Use \`ytd::filsv || filename || contents;\` to write a variable or expression.
+- \`!#entryuse <err>\`: enables \`ytd::yerr || message;\` to write to standard error.
+
+Error output does not implicitly set the process exit status. Use \`stat 1;\` explicitly to return failure; \`stat 0;\` returns success.
