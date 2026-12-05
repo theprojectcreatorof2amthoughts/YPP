@@ -23,9 +23,9 @@ Y++ source currently executes top-level statements in order; it does not yet req
 
 ~~~text
 stash variable = expression
-define function_name(parameter, ...)
-    statements
-done
+define function_name(parameter, ...) {
+    statements;
+}
 when condition doit
     statements
 else
@@ -48,34 +48,36 @@ Statements may be separated by newlines or semicolons. `##` begins a line commen
 ## Classes and objects
 
 ~~~text
-class Counter
-    stash value = 0
-    define init(start)
-        this.value = start
-    done
-    define add(amount)
-        this.value = this.value + amount
-        give this.value
-    done
-done
+class Counter {
+    stash value = 0;
 
-class BonusCounter extends Counter
-    define add(amount)
-        this.value = this.value + amount * 2
-        give this.value
-    done
-done
+    define init(start) {
+        this.value = start;
+    }
+
+    define add(amount) {
+        this.value = this.value + amount;
+        give this.value;
+    }
+};
+
+class BonusCounter extends Counter {
+    define add(amount) {
+        this.value = this.value + amount * 2;
+        give this.value;
+    }
+};
 
 stash counter = Counter(10)
 yout || counter.add(5) || finl
 yout || counter.value || finl
 ~~~
 
-- `class Name ... done` declares a class.
-- `class Child extends Parent ... done` declares a single-inheritance relationship.
+- `class Name { ... }` declares a class.
+- `class Child extends Parent { ... }` declares a single-inheritance relationship.
 - `stash field = value` inside a class body initializes a per-instance field.
-- `define method(parameters) ... done` declares an instance method.
-- `define init(parameters) ... done` is the optional constructor; class calls create instances and pass constructor arguments to `init`.
+- `define method(parameters) { ... }` declares an instance method.
+- `define init(parameters) { ... }` is the optional constructor; class calls create instances and pass constructor arguments to `init`.
 - `this.field` reads or assigns a field on the current instance.
 - `object.method(arguments)` invokes a method. Child methods override inherited methods.
 
