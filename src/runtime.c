@@ -17,7 +17,8 @@ typedef enum {
     T_EOF, T_NAME, T_CUSTOM, T_NUMBER, T_STRING, T_LPAREN, T_RPAREN,
     T_COMMA, T_SEMI, T_PLUS, T_MINUS, T_STAR, T_SLASH, T_PERCENT,
     T_ASSIGN, T_EQ, T_NE, T_LT, T_LE, T_GT, T_GE, T_POWER, T_IDIV, T_CONCAT, T_OUTPUT, T_ERROR_OUTPUT,
-    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT, T_ENTRYUSE, T_STREAM, T_DOT
+    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT, T_ENTRYUSE, T_STREAM, T_DOT,
+    T_LBRACE, T_RBRACE
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
@@ -362,6 +363,7 @@ static void tokenize(Parser *parser, const char *source) {
         ++cursor;
         switch (cursor[-1]) {
             case '(': token.kind = T_LPAREN; break; case ')': token.kind = T_RPAREN; break;
+            case '{': token.kind = T_LBRACE; break; case '}': token.kind = T_RBRACE; break;
             case ',': token.kind = T_COMMA; break; case ';': token.kind = T_SEMI; break;
             case '+': token.kind = T_PLUS; break; case '-': token.kind = T_MINUS; break;
             case '|': if (*cursor == '|') { ++cursor; token.kind = T_STREAM; } else { report_error(line, "expected '||' stream operator"); continue; } break;
@@ -519,9 +521,10 @@ static Expr *parse_expression(Parser *p, int minimum) {
     return left;
 }
 
-static Stmt *parse_block(Parser *p, bool stop_at_else) {
+static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
     Stmt *head = NULL, **tail = &head;
-    while (peek(p)->kind != T_EOF && !keyword(p, "done") && !(stop_at_else && keyword(p, "else"))) {
+    while (peek(p)->kind != T_EOF && !keyword(p, "done") &&
+           !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) {
         if (match(p, T_SEMI)) continue;
         size_t before = p->at;
         Stmt *stmt = NULL;
@@ -550,8 +553,9 @@ static Stmt *parse_block(Parser *p, bool stop_at_else) {
                     } while (match(p, T_COMMA));
                     expect(p, T_RPAREN, "expected ')' after parameters");
                 }
-                stmt->as.function.body = parse_block(p, false);
-                expect_keyword(p, "done");
+                expect(p, T_LBRACE, "expected '{' before function body");
+                stmt->as.function.body = parse_block(p, false, true);
+                expect(p, T_RBRACE, "expected '}' after function body");
             }
         } else if (match_keyword(p, "class")) {
             Token name = *peek(p);
@@ -563,21 +567,22 @@ static Stmt *parse_block(Parser *p, bool stop_at_else) {
                     Token parent = *peek(p);
                     if (expect(p, T_NAME, "expected a parent class name after extends")) stmt->as.class_decl.parent_name = parent.text;
                 }
-                stmt->as.class_decl.body = parse_block(p, false);
-                expect_keyword(p, "done");
+                expect(p, T_LBRACE, "expected '{' before class body");
+                stmt->as.class_decl.body = parse_block(p, false, true);
+                expect(p, T_RBRACE, "expected '}' after class body");
             }
         } else if (match_keyword(p, "when")) {
             stmt = new_stmt(S_IF, start.line);
             stmt->as.conditional.condition = parse_expression(p, 1);
             expect_keyword(p, "doit");
-            stmt->as.conditional.yes = parse_block(p, true);
-            if (match_keyword(p, "else")) stmt->as.conditional.no = parse_block(p, false);
+            stmt->as.conditional.yes = parse_block(p, true, false);
+            if (match_keyword(p, "else")) stmt->as.conditional.no = parse_block(p, false, false);
             expect_keyword(p, "done");
         } else if (match_keyword(p, "repeatwhile")) {
             stmt = new_stmt(S_WHILE, start.line);
             stmt->as.loop.condition = parse_expression(p, 1);
             expect_keyword(p, "execute");
-            stmt->as.loop.body = parse_block(p, false);
+            stmt->as.loop.body = parse_block(p, false, false);
             expect_keyword(p, "done");
         } else if (match_keyword(p, "stat")) {
             stmt = new_stmt(S_STATUS, start.line);
@@ -654,10 +659,10 @@ static Stmt *parse_block(Parser *p, bool stop_at_else) {
             failed = false;
             if (last_error_line == start.line) {
                 while (peek(p)->kind != T_EOF && peek(p)->line <= start.line &&
-                       !keyword(p, "done") && !(stop_at_else && keyword(p, "else"))) ++p->at;
+                       !keyword(p, "done") && !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) ++p->at;
             }
             if (p->at == before && peek(p)->kind != T_EOF &&
-                !keyword(p, "done") && !(stop_at_else && keyword(p, "else"))) ++p->at;
+                !keyword(p, "done") && !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) ++p->at;
             continue;
         }
         match(p, T_SEMI);
@@ -1324,7 +1329,7 @@ static bool run_source(const char *source, const char *path, Env *env) {
     const char *old_path = active_path; active_path = path;
     Parser parser = { .path = path };
     tokenize(&parser, source);
-    Stmt *program = failed ? NULL : parse_block(&parser, false);
+    Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF) report_error(peek(&parser)->line, "unexpected trailing input");
     if (!failed && diagnostic_count == diagnostics_before) execute_list(program, env);
     active_path = old_path;
@@ -1416,8 +1421,8 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled)
             free(library_name);
             if (!okay) return false;
         }
-        if (stmt->kind == S_FUNCTION &&
-            !check_statement_imports(stmt->as.function.body, depth, y_enabled)) return false;
+        if ((stmt->kind == S_FUNCTION || stmt->kind == S_CLASS) &&
+            !check_statement_imports(stmt->kind == S_FUNCTION ? stmt->as.function.body : stmt->as.class_decl.body, depth, y_enabled)) return false;
         if (stmt->kind == S_IF &&
             (!check_statement_imports(stmt->as.conditional.yes, depth, y_enabled) ||
              !check_statement_imports(stmt->as.conditional.no, depth, y_enabled))) return false;
@@ -1437,7 +1442,7 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     active_path = path ? path : "<input>";
     Parser parser = { .path = active_path };
     tokenize(&parser, source);
-    Stmt *program = failed ? NULL : parse_block(&parser, false);
+    Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF)
         report_error(peek(&parser)->line, "unexpected trailing input");
     bool y_enabled = false;
