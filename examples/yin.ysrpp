@@ -1,7 +1,11 @@
 !#entryuse <inout>
 
 stash name;
+stash age;
+
 yin || "Enter your name: " || name ||;
+yin || age ||;
 
 yout || "Hello, " || name || finl;
+yout || "Age: " || age || finl;
 stat 0;
