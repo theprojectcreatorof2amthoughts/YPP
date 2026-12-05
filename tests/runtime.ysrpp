@@ -4,40 +4,41 @@
 !#libinc "std/strings.hlypp"
 !#adeq "examples/quicktools.yaq"
 
-stash base = 7
-stash total = cpp_add(base, 5)
+stash base = 7;
+stash total = cpp_add(base, 5);
 when total == 12 doit
-    yout || "runtime-ok" || finl
+    yout || "runtime-ok" || finl;
 else
-    errstate <^ "runtime-failed"
+    errstate <^ "runtime-failed";
 done
 
-define factorial(n)
+define factorial(n) {
     when n <= 1 doit
-        give 1
+        give 1;
     done
-    give n * factorial(n - 1)
-done
-yout || factorial(5) || finl
-yout || square(9) || finl
-yout || joined("Y", "PP") || finl
-yout || quick_square(6) || finl
+    give n * factorial(n - 1);
+}
 
-stash counter = 3
+yout || factorial(5) || finl;
+yout || square(9) || finl;
+yout || joined("Y", "PP") || finl;
+yout || quick_square(6) || finl;
+
+stash counter = 3;
 repeatwhile counter > 0 execute
-    yout || counter || finl
-    counter = counter - 1
+    yout || counter || finl;
+    counter = counter - 1;
 done
 
-memdesig !$buffer, 4
-memwrite(!$buffer, 0, 65)
-yout || memread(!$buffer, 0) || finl
-yout || upper("ypp") || finl
-yout || sqrt(81) || finl
-yout || sum(1, 2, 3, 4) || finl
-yout || substring("YPP runtime", 4, 7) || finl
+memdesig !$buffer, 4;
+memwrite(!$buffer, 0, 65);
+yout || memread(!$buffer, 0) || finl;
+yout || upper("ypp") || finl;
+yout || sqrt(81) || finl;
+yout || sum(1, 2, 3, 4) || finl;
+yout || substring("YPP runtime", 4, 7) || finl;
 
-stash custom = 0
-!$scratch = 11
-yout || !$scratch || finl
-stat 0
+stash custom = 0;
+!$scratch = 11;
+yout || !$scratch || finl;
+stat 0;
