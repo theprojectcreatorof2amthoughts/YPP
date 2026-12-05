@@ -57,7 +57,7 @@ struct Expr {
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_INPUT, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -74,6 +74,7 @@ struct Stmt {
         struct { Expr *condition; Stmt *body; } loop;
         struct { char *name; char *parent_name; Stmt *body; } class_decl;
         struct { Expr *object; char *name; Expr *value; } member_assignment;
+        struct { Expr *prompt; char *name; } stream_input;
     } as;
 };
 
@@ -599,6 +600,20 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             stmt->as.expression = parse_expression(p, 1);
             expect(p, T_STREAM, "expected || after output value");
             if (!match_keyword(p, "finl")) stmt->line = -stmt->line;
+        } else if (match_keyword(p, "yin")) {
+            stmt = new_stmt(S_STREAM_INPUT, start.line);
+            expect(p, T_STREAM, "expected || after yin");
+            Expr *first = parse_expression(p, 1);
+            expect(p, T_STREAM, "expected || after yin input target or prompt");
+            if (first && first->kind == E_VARIABLE) {
+                stmt->as.stream_input.name = first->as.name;
+            } else {
+                stmt->as.stream_input.prompt = first;
+                Expr *target = parse_expression(p, 1);
+                if (!target || target->kind != E_VARIABLE) report_error(start.line, "yin expects a variable after its prompt");
+                else stmt->as.stream_input.name = target->as.name;
+                expect(p, T_STREAM, "expected || after yin target variable");
+            }
         } else if (match(p, T_ENTRYUSE)) {
             stmt = new_stmt(S_ENTRYUSE, start.line);
             stmt->as.directive_path = previous(p)->text;
@@ -1202,6 +1217,19 @@ static Result execute(Stmt *stmt, Env *env) {
             write_value(stdout, evaluate(stmt->as.expression, env));
             if (stmt->line > 0) fputc('\n', stdout);
             break;
+        case S_STREAM_INPUT: {
+            if (!inout_enabled) { report_error(stmt->line, "yin requires !#entryuse <inout>"); break; }
+            if (stmt->as.stream_input.prompt) {
+                Value prompt = evaluate(stmt->as.stream_input.prompt, env);
+                if (prompt.kind != V_STRING) { report_error(stmt->line, "yin prompt must evaluate to a string"); break; }
+                fputs(prompt.as.string, stdout);
+                fflush(stdout);
+            }
+            Value input = read_input_line(stmt->line);
+            Value *slot = find_value(env, stmt->as.stream_input.name);
+            if (slot) *slot = input; else define_value(env, stmt->as.stream_input.name, input);
+            break;
+        }
         case S_ENTRYUSE:
             if (strcmp(stmt->as.directive_path, "inout") == 0) inout_enabled = true;
             else report_error(stmt->line, "unknown entry package");
