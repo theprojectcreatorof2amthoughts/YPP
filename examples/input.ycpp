@@ -1,2 +1,0 @@
-stash response = !#inptype("Enter a value: ")
-writescrn >^ response
