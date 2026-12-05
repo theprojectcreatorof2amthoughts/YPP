@@ -6,6 +6,9 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 (
     cd "$tmp"
     "$root/ylang++" "$root/examples/ytd_entries.ysrpp" >stdout.txt 2>stderr.txt
+    echo '--- ytd example stdout ---'; cat stdout.txt
+    echo '--- ytd example stderr ---'; cat stderr.txt
+    echo '--- created file ---'; ls -l main.txt 2>&1; cat main.txt 2>&1
     grep -q 'main.txt has been saved' stdout.txt
     grep -q 'This is an error message' stderr.txt
     test "$(cat main.txt)" = 'Saved from Y++'
