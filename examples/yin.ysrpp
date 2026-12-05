@@ -1,0 +1,7 @@
+!#entryuse <inout>
+
+stash name;
+yin || "Enter your name: " || name ||;
+
+yout || "Hello, " || name || finl;
+stat 0;
