@@ -42,9 +42,9 @@ int load_y_module(const char *path) {
     void *handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!handle) { const char *error = dlerror(); std::cerr << "Y++: cannot load Y_ module '" << path << "': " << (error ? error : "unknown loader error") << '\n'; return 1; }
     dlerror();
-    auto abi = reinterpret_cast<unsigned int (*)(void)>(dlsym(handle, "y_module_abi_version"));
-    auto run = reinterpret_cast<int (*)(void)>(dlsym(handle, "y_module_run"));
-    auto name = reinterpret_cast<const char *(*)(void)>(dlsym(handle, "y_module_name"));
+    auto abi = reinterpret_cast<YModuleAbiVersionFn>(dlsym(handle, "y_module_abi_version"));
+    auto run = reinterpret_cast<YModuleRunFn>(dlsym(handle, "y_module_run"));
+    auto name = reinterpret_cast<YModuleNameFn>(dlsym(handle, "y_module_name"));
 #endif
     if (!abi || !run || !name) {
         std::cerr << "Y++: '" << path << "' is not a valid Y_ module (required ABI exports are missing)\n";
