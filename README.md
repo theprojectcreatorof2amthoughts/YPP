@@ -165,3 +165,14 @@ This is a host-function ABI bridge, not a general C++ header parser or automatic
 - .github/workflows/build.yml builds with both Make and CMake and runs smoke tests.
 
 YXX is experimental. It does not claim C++ language compatibility, static type checking, a C++ parser, or direct YXX-to-machine-code translation.
+
+
+## Y++ syntax entries
+
+Every entry-provided operation uses the \`ytd::\` prefix.
+
+- \`!#entryuse <inout>\` enables \`ytd::yout\`, \`ytd::yin\`, and \`ytd::lineread\`.
+- \`!#entryuse <filsv>\` enables \`ytd::filsv || filename;\` to create an empty file. Add a second stream segment to write a variable or expression: \`ytd::filsv || filename.txt || contents;\`.
+- \`!#entryuse <err>\` enables \`ytd::yerr\` to write to standard error.
+
+\`ytd::yerr\` only prints the message. It does not change the process status or stop execution; use \`stat 1;\` explicitly to return failure and \`stat 0;\` for success. Existing unqualified stream spellings remain accepted for compatibility.

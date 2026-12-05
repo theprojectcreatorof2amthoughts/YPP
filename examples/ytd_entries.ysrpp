@@ -1,0 +1,13 @@
+!#entryuse <filsv>
+!#entryuse <inout>
+!#entryuse <err>
+
+define main() {
+    stash contents = "Saved from Y++";
+    ytd::filsv || main.txt || contents;
+    ytd::yout || "main.txt has been saved";
+    ytd::yerr || "This is an error message";
+    stat 0;
+}
+
+main();
