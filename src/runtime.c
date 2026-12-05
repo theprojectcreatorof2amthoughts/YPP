@@ -75,6 +75,7 @@ struct Stmt {
         struct { char *name; char *parent_name; Stmt *body; } class_decl;
         struct { Expr *object; char *name; Expr *value; } member_assignment;
         struct { Expr *prompt; char *name; } stream_input;
+        struct { Expr **values; size_t count; bool newline; } stream_output;
     } as;
 };
 
@@ -597,9 +598,22 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else if (match_keyword(p, "yout")) {
             stmt = new_stmt(S_STREAM_OUTPUT, start.line);
             expect(p, T_STREAM, "expected || after yout");
-            stmt->as.expression = parse_expression(p, 1);
-            expect(p, T_STREAM, "expected || after output value");
-            if (!match_keyword(p, "finl")) stmt->line = -stmt->line;
+            for (;;) {
+                Expr *part = parse_expression(p, 1);
+                stmt->as.stream_output.values = realloc(
+                    stmt->as.stream_output.values,
+                    (stmt->as.stream_output.count + 1) * sizeof(Expr *));
+                stmt->as.stream_output.values[stmt->as.stream_output.count++] = part;
+                if (!match(p, T_STREAM)) {
+                    report_error(start.line, "expected || after output value");
+                    break;
+                }
+                if (match_keyword(p, "finl")) {
+                    stmt->as.stream_output.newline = true;
+                    break;
+                }
+                if (peek(p)->kind == T_SEMI) break;
+            }
         } else if (match_keyword(p, "lineread")) {
             stmt = new_stmt(S_STREAM_INPUT, start.line);
             expect(p, T_LPAREN, "expected '(' after lineread");
@@ -1231,9 +1245,10 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_EXPR: (void)evaluate(stmt->as.expression, env); break;
         case S_OUTPUT: write_value(stdout, evaluate(stmt->as.expression, env)); fputc('\n', stdout); break;
         case S_STREAM_OUTPUT:
-            if (!inout_enabled) { report_error(stmt->line < 0 ? -stmt->line : stmt->line, "yout requires !#entryuse <inout>"); break; }
-            write_value(stdout, evaluate(stmt->as.expression, env));
-            if (stmt->line > 0) fputc('\n', stdout);
+            if (!inout_enabled) { report_error(stmt->line, "yout requires !#entryuse <inout>"); break; }
+            for (size_t i = 0; i < stmt->as.stream_output.count; ++i)
+                write_value(stdout, evaluate(stmt->as.stream_output.values[i], env));
+            if (stmt->as.stream_output.newline) fputc('\n', stdout);
             break;
         case S_STREAM_INPUT: {
             if (!inout_enabled) { report_error(stmt->line, "yin requires !#entryuse <inout>"); break; }
