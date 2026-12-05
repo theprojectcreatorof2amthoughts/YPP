@@ -1493,7 +1493,15 @@ static bool run_source(const char *source, const char *path, Env *env) {
     if (!failed && peek(&parser)->kind != T_EOF) report_error(peek(&parser)->line, "unexpected trailing input");
     if (!failed && diagnostic_count == diagnostics_before) {
         execute_list(program, env);
-        if (!failed && source_depth == 1 && env->parent == NULL) {
+        bool declares_entry_main = false;
+        for (Stmt *declaration = program; declaration; declaration = declaration->next) {
+            if (declaration->kind == S_FUNCTION && declaration->as.function.dodef &&
+                strcmp(declaration->as.function.name, "main") == 0) {
+                declares_entry_main = true;
+                break;
+            }
+        }
+        if (!failed && source_depth == 1 && env->parent == NULL && declares_entry_main) {
             Value *entry = find_value(env, "main");
             if (entry && entry->kind == V_FUNCTION && entry->as.function->dodef) {
                 Function *function = entry->as.function;
