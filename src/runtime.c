@@ -17,7 +17,7 @@ typedef enum {
     T_EOF, T_NAME, T_CUSTOM, T_NUMBER, T_STRING, T_LPAREN, T_RPAREN,
     T_COMMA, T_SEMI, T_PLUS, T_MINUS, T_STAR, T_SLASH, T_PERCENT,
     T_ASSIGN, T_EQ, T_NE, T_LT, T_LE, T_GT, T_GE, T_POWER, T_IDIV, T_CONCAT, T_OUTPUT, T_ERROR_OUTPUT,
-    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT, T_ENTRYUSE, T_STREAM
+    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT, T_ENTRYUSE, T_STREAM, T_DOT
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
@@ -26,17 +26,21 @@ typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 typedef struct Function Function;
 typedef struct Env Env;
+typedef struct Class Class;
+typedef struct Object Object;
 
-typedef enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_FUNCTION, V_MEMORY } ValueKind;
+typedef enum { V_NIL, V_NUMBER, V_STRING, V_BOOL, V_FUNCTION, V_MEMORY, V_CLASS, V_OBJECT } ValueKind;
 typedef struct {
     ValueKind kind;
-    union { double number; char *string; bool boolean; Function *function; Memory *memory; } as;
+    union { double number; char *string; bool boolean; Function *function; Memory *memory; Class *class_type; Object *object; } as;
 } Value;
 
 struct Function { char *name; char **params; size_t param_count; Stmt *body; Env *closure; };
+struct Class { char *name; char *parent_name; Stmt *body; };
+struct Object { Class *class_type; Env *fields; };
 struct Env { char **names; Value *values; size_t count, capacity; Env *parent; };
 
-typedef enum { E_VALUE, E_VARIABLE, E_UNARY, E_BINARY, E_CALL } ExprKind;
+typedef enum { E_VALUE, E_VARIABLE, E_UNARY, E_BINARY, E_CALL, E_MEMBER } ExprKind;
 struct Expr {
     ExprKind kind;
     int line;
@@ -46,12 +50,13 @@ struct Expr {
         struct { char *op; Expr *right; } unary;
         struct { char *op; Expr *left, *right; } binary;
         struct { Expr *callee; Expr **args; size_t count; } call;
+        struct { Expr *object; char *name; } member;
     } as;
 };
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_ENTRYUSE } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -66,6 +71,8 @@ struct Stmt {
         struct { Expr *value; } returned;
         struct { Expr *condition; Stmt *yes, *no; } conditional;
         struct { Expr *condition; Stmt *body; } loop;
+        struct { char *name; char *parent_name; Stmt *body; } class_decl;
+        struct { Expr *object; char *name; Expr *value; } member_assignment;
     } as;
 };
 
@@ -360,7 +367,7 @@ static void tokenize(Parser *parser, const char *source) {
             case '|': if (*cursor == '|') { ++cursor; token.kind = T_STREAM; } else { report_error(line, "expected '||' stream operator"); continue; } break;
             case '*': if (*cursor == '*') { ++cursor; token.kind = T_POWER; } else token.kind = T_STAR; break;
             case '/': if (*cursor == '/') { ++cursor; token.kind = T_IDIV; } else token.kind = T_SLASH; break;
-            case '.': if (*cursor == '.') { ++cursor; token.kind = T_CONCAT; } else { report_error(line, "a single '.' is not an operator"); continue; } break;
+            case '.': if (*cursor == '.') { ++cursor; token.kind = T_CONCAT; } else token.kind = T_DOT; break;
             case '%': token.kind = T_PERCENT; break;
             case '=': if (*cursor == '=') { ++cursor; token.kind = T_EQ; } else token.kind = T_ASSIGN; break;
                 case '~': if (*cursor == '=') { ++cursor; token.kind = T_NE; } else { report_error(line, "expected ~="); continue; } break;
@@ -443,7 +450,17 @@ static Expr *parse_prefix(Parser *p) {
         return e;
     }
     Expr *expr = parse_primary(p);
-    while (match(p, T_LPAREN)) {
+    for (;;) {
+      if (match(p, T_DOT)) {
+        Token member = *peek(p);
+        if (!expect(p, T_NAME, "expected a member name after '.'")) break;
+        Expr *access = new_expr(E_MEMBER, member.line);
+        access->as.member.object = expr;
+        access->as.member.name = member.text;
+        expr = access;
+        continue;
+      }
+      if (match(p, T_LPAREN)) {
         Expr *call = new_expr(E_CALL, expr->line);
         call->as.call.callee = expr;
         if (!match(p, T_RPAREN)) {
@@ -455,6 +472,9 @@ static Expr *parse_prefix(Parser *p) {
             expect(p, T_RPAREN, "expected ')' after arguments");
         }
         expr = call;
+        continue;
+      }
+      break;
     }
     return expr;
 }
@@ -533,6 +553,19 @@ static Stmt *parse_block(Parser *p, bool stop_at_else) {
                 stmt->as.function.body = parse_block(p, false);
                 expect_keyword(p, "done");
             }
+        } else if (match_keyword(p, "class")) {
+            Token name = *peek(p);
+            if (!expect(p, T_NAME, "expected a class name")) { stmt = NULL; }
+            else {
+                stmt = new_stmt(S_CLASS, start.line);
+                stmt->as.class_decl.name = name.text;
+                if (match_keyword(p, "extends")) {
+                    Token parent = *peek(p);
+                    if (expect(p, T_NAME, "expected a parent class name after extends")) stmt->as.class_decl.parent_name = parent.text;
+                }
+                stmt->as.class_decl.body = parse_block(p, false);
+                expect_keyword(p, "done");
+            }
         } else if (match_keyword(p, "when")) {
             stmt = new_stmt(S_IF, start.line);
             stmt->as.conditional.condition = parse_expression(p, 1);
@@ -596,7 +629,17 @@ static Stmt *parse_block(Parser *p, bool stop_at_else) {
             stmt = new_stmt(S_YIMPORT, start.line); stmt->as.directive_path = previous(p)->text;
         } else if (peek(p)->kind == T_CUSTOM || peek(p)->kind == T_NAME) {
             Token name = *peek(p); ++p->at;
-            if (match(p, T_ASSIGN)) {
+            if (match(p, T_DOT)) {
+                Token member = *peek(p);
+                if (!expect(p, T_NAME, "expected a member name after '.'")) { stmt = NULL; }
+                else if (match(p, T_ASSIGN)) {
+                    stmt = new_stmt(S_MEMBER_ASSIGN, start.line);
+                    stmt->as.member_assignment.object = new_expr(E_VARIABLE, name.line);
+                    stmt->as.member_assignment.object->as.name = name.text;
+                    stmt->as.member_assignment.name = member.text;
+                    stmt->as.member_assignment.value = parse_expression(p, 1);
+                } else { p->at = before; stmt = new_stmt(S_EXPR, start.line); stmt->as.expression = parse_expression(p, 1); }
+            } else if (match(p, T_ASSIGN)) {
                 stmt = new_stmt(S_ASSIGN, start.line); stmt->as.variable.name = name.text;
                 stmt->as.variable.value = parse_expression(p, 1);
             } else {
@@ -659,6 +702,8 @@ static void write_value(FILE *out, Value value) {
         case V_BOOL: fputs(value.as.boolean ? "yes" : "no", out); break;
         case V_FUNCTION: fputs("<function>", out); break;
         case V_MEMORY: fprintf(out, "<memory:%zu>", value.as.memory->size); break;
+        case V_CLASS: fprintf(out, "<class:%s>", value.as.class_type->name); break;
+        case V_OBJECT: fprintf(out, "<%s object>", value.as.object->class_type->name); break;
     }
 }
 
@@ -698,6 +743,21 @@ static Value read_input_line(int line) {
     return (Value){ .kind = V_STRING, .as.string = buffer };
 }
 
+static bool initialize_class(Class *class_type, Env *fields, Env *lookup, int line) {
+    if (class_type->parent_name) {
+        Value parent = nil_value();
+        Value *found = find_value(lookup, class_type->parent_name);
+        if (!found || found->kind != V_CLASS) {
+            report_error(line, "parent class is undefined or is not a class");
+            return false;
+        }
+        parent = *found;
+        if (!initialize_class(parent.as.class_type, fields, lookup, line)) return false;
+    }
+    Result result = execute_list(class_type->body, fields);
+    return !failed && !result.returned && !result.broke;
+}
+
 static Value call_function(Expr *expr, Env *env) {
     bool builtin = false;
     if (expr->as.call.callee->kind == E_VARIABLE) {
@@ -707,6 +767,27 @@ static Value call_function(Expr *expr, Env *env) {
     Value callee = builtin ? nil_value() : evaluate(expr->as.call.callee, env);
     Value *args = expr->as.call.count ? calloc(expr->as.call.count, sizeof(Value)) : NULL;
     for (size_t i = 0; i < expr->as.call.count; ++i) args[i] = evaluate(expr->as.call.args[i], env);
+    if (callee.kind == V_CLASS) {
+        Object *object = calloc(1, sizeof(*object));
+        if (!object) { fputs("out of memory\\n", stderr); exit(2); }
+        object->class_type = callee.as.class_type;
+        object->fields = new_env(NULL);
+        Value instance = { .kind = V_OBJECT, .as.object = object };
+        define_value(object->fields, "this", instance);
+        if (!initialize_class(object->class_type, object->fields, env, expr->line)) { free(args); return nil_value(); }
+        Value *constructor = find_value(object->fields, "init");
+        if (constructor && constructor->kind == V_FUNCTION) {
+            Function *function = constructor->as.function;
+            Env *call_env = new_env(function->closure);
+            for (size_t i = 0; i < function->param_count; ++i)
+                define_value(call_env, function->params[i], i < expr->as.call.count ? args[i] : nil_value());
+            (void)execute_list(function->body, call_env);
+        } else if (expr->as.call.count != 0) {
+            report_error(expr->line, "class has no init constructor but arguments were supplied");
+        }
+        free(args);
+        return failed ? nil_value() : instance;
+    }
     if (callee.kind == V_FUNCTION) {
         Function *function = callee.as.function;
         Env *call_env = new_env(function->closure);
@@ -895,6 +976,8 @@ static Value call_function(Expr *expr, Env *env) {
                 case V_BOOL: type_name = "boolean"; break;
                 case V_FUNCTION: type_name = "function"; break;
                 case V_MEMORY: type_name = "memory"; break;
+                case V_CLASS: type_name = "class"; break;
+                case V_OBJECT: type_name = "object"; break;
             }
             Value result = { .kind = V_STRING, .as.string = copy_range(type_name, strlen(type_name)) };
             free(args); return result;
@@ -1003,6 +1086,13 @@ static Value evaluate(Expr *expr, Env *env) {
         return *value;
     }
     if (expr->kind == E_CALL) return call_function(expr, env);
+    if (expr->kind == E_MEMBER) {
+        Value object = evaluate(expr->as.member.object, env);
+        if (object.kind != V_OBJECT) { report_error(expr->line, "member access requires an object instance"); return nil_value(); }
+        Value *member = find_value(object.as.object->fields, expr->as.member.name);
+        if (!member) { report_error(expr->line, "object has no such member"); return nil_value(); }
+        return *member;
+    }
     if (expr->kind == E_UNARY) {
         Value right = evaluate(expr->as.unary.right, env);
         if (strcmp(expr->as.unary.op, "invert") == 0) return (Value){ .kind = V_BOOL, .as.boolean = !truthy(right) };
@@ -1081,6 +1171,13 @@ static Result execute(Stmt *stmt, Env *env) {
     if (failed) return (Result){0};
     switch (stmt->kind) {
         case S_LOCAL: define_value(env, stmt->as.variable.name, stmt->as.variable.value ? evaluate(stmt->as.variable.value, env) : nil_value()); break;
+        case S_MEMBER_ASSIGN: {
+            Value object = evaluate(stmt->as.member_assignment.object, env);
+            Value value = evaluate(stmt->as.member_assignment.value, env);
+            if (object.kind != V_OBJECT) report_error(stmt->line, "member assignment requires an object instance");
+            else { Value *slot = find_value(object.as.object->fields, stmt->as.member_assignment.name); if (slot) *slot = value; else define_value(object.as.object->fields, stmt->as.member_assignment.name, value); }
+            break;
+        }
         case S_ASSIGN: {
             Value value = evaluate(stmt->as.variable.value, env);
             Value *slot = find_value(env, stmt->as.variable.name);
@@ -1173,6 +1270,15 @@ static Result execute(Stmt *stmt, Env *env) {
             char *source = read_entire_file(path.as.string, NULL);
             if (source) { run_source(source, path.as.string, env); free(source); }
             else failed = true;
+            break;
+        }
+        case S_CLASS: {
+            Class *class_type = calloc(1, sizeof(*class_type));
+            if (!class_type) { fputs("out of memory\\n", stderr); exit(2); }
+            class_type->name = stmt->as.class_decl.name;
+            class_type->parent_name = stmt->as.class_decl.parent_name;
+            class_type->body = stmt->as.class_decl.body;
+            define_value(env, class_type->name, (Value){ .kind = V_CLASS, .as.class_type = class_type });
             break;
         }
         case S_FUNCTION: {

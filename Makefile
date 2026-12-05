@@ -21,7 +21,8 @@ all: ylang++ gy++
 help:
 	@echo "YLANG++ build targets:"
 	@echo "  make              Build YLANG++ and the gy++ native compiler"
-	@echo "  make gy++         Build the YPP native compiler driver"\n	@echo "  make libraries    Generate the embedded .hlypp library table"
+	@echo "  make gy++         Build the YPP native compiler driver"
+	@echo "  make libraries    Generate the embedded .hlypp library table"
 	@echo "  make clean        Remove generated files and executable"
 $(BUILD_DIR):
 	mkdir -p $@
@@ -61,3 +62,7 @@ test-diagnostics: gy++
 
 test-ypp-identity: ylang++
 	@sh tests/test_ypp_identity.sh
+
+.PHONY: test-classes
+test-classes: ylang++
+	@sh tests/test_classes.sh
