@@ -51,6 +51,19 @@ cmake --build build-cmake --config Release
 
 Use make clean to remove Make-generated artifacts. Both build systems discover .hlypp files under std/ and embed their contents into the executable.
 
+## Y++ language identity
+
+Y++ adds its own stream-oriented I/O and process-status syntax rather than copying the C++ stream spellings:
+
+~~~text
+!#entryuse <inout>
+
+yout || "Hello, world!" || finl
+stat 0
+~~~
+
+`!#entryuse <inout>` activates the I/O entry package, `yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, and `stat` sets an integer process exit status from 0 to 255. Existing Y-family control-flow, functions, memory, and standard-library capabilities remain available. See [the grammar guide](docs/GRAMMAR.md).
+
 ## Runtime capabilities
 
 The Y_ interpreter core has been ported into YXX's C runtime and linked into a C++20 executable. It provides:

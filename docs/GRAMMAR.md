@@ -1,6 +1,23 @@
-# YPP language syntax
+# Y++ language syntax
 
-YPP keeps Y_'s original language vocabulary and tree-walk execution model. Source programs use .ysrpp; Header Library YPP modules use .hlypp.
+Y++ is the C++-inspired member of the Y language family. It shares selected Y_ vocabulary, but has its own stream syntax, entry packages, and runtime conventions. Source programs use .ysrpp; Header Library Y++ modules use .hlypp.
+
+## Program entry and I/O
+
+~~~text
+!#entryuse <inout>
+
+yout || "Hello, world!" || finl
+stat 0
+~~~
+
+Y++ source currently executes top-level statements in order; it does not yet require a `main` function.
+
+- `!#entryuse <inout>` activates the standard input/output entry package.
+- `yout || expression || finl` writes a value followed by a newline.
+- `yout || expression ||` writes without adding a newline.
+- `stat expression` sets the process exit status. It must be an integer from 0 through 255.
+- Use `input()` or `!#inptype("prompt")` for input.
 
 ## Statements
 
@@ -26,21 +43,22 @@ memwrite(!$buffer, index, byte)
 stash value = memread(!$buffer, index)
 ~~~
 
-Statements may be separated by newlines or semicolons. ## begins a line comment. Function declarations close with done; give returns from the current function. escape exits the nearest active loop.
+Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop.
 
 ## Values and operators
 
 Values are void, numbers, strings, yes, no, functions, and memory buffers. void and no are falsey; other values are truthy.
 
-Operators include +, -, *, /, %, **, //, .., ==, ~=, <, <=, >, >=, both, either, and unary invert. + concatenates two strings; .. is the explicit string concatenation operator. both and either short-circuit and return operand values.
+Operators include +, -, *, /, %, **, //, .., ==, ~=, <, <=, >, >=, both, either, and unary invert. + concatenates two strings; .. is the explicit string concatenation operator. both and either short-circuit and return operand values. The `||` token is reserved for Y++ stream output and is not the logical OR operator.
 
 ## Custom variables and directives
 
-- !$name accesses a custom variable. Braced custom names may contain punctuation or spaces.
-- !#inptype("prompt") reads one line and returns a string; end-of-file returns void.
-- !#inclib %path.hlypp% executes an embedded .hlypp library.
-- !#libinc "path.hlypp" executes an external .hlypp library from disk.
-- !#adeq "path.yaq" executes an external Adequit in the caller's environment.
+- `!$name` accesses a custom variable. Braced custom names may contain punctuation or spaces.
+- `!#inptype("prompt")` reads one line and returns a string; end-of-file returns void.
+- `!#entryuse <inout>` enables `yout` stream output.
+- `!#inclib %path.hlypp%` executes an embedded .hlypp library.
+- `!#libinc "path.hlypp"` executes an external .hlypp library.
+- `!#adeq "path.yaq"` executes an external Adequit helper in the caller's environment.
 
 The embedder maps a library by its filename without the .hlypp suffix. Duplicate library basenames are rejected at build time. Nested imports have a depth limit of 64.
 
@@ -59,3 +77,5 @@ String indexing and lengths are byte-based. Memory allocation is capped at 16 Mi
 ## C++ host bridge
 
 A host C++ program includes ypp/bridge.h, registers callbacks with ypp_register_native, then starts the runtime. Native callbacks can exchange void, number, string, and boolean values. See the README for a complete example.
+
+Y++ remains experimental and does not claim C++ source compatibility or full C++26 conformance.

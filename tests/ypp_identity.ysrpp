@@ -1,0 +1,4 @@
+!#entryuse <inout>
+yout || "Y++ stream output works" || finl
+yout || "no-final-newline" ||
+stat 23

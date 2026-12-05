@@ -1,11 +1,13 @@
+!#entryuse <inout>
 !#inclib %std/math.hlypp%
 stash score = 100
 define greet(name)
-    writescrn >^ "Hello, " .. name
+    yout || "Hello, " .. name || finl
 done
 when score >= 50 doit
-    greet("YPP")
-    writescrn >^ square(9)
+    greet("Y++")
+    yout || square(9) || finl
 else
-    writescrn >^ "Keep learning"
+    yout || "Keep learning" || finl
 done
+stat 0
