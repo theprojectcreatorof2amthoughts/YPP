@@ -9,7 +9,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-diagnostics FORCE
+.PHONY: all clean libraries help test-diagnostics test-ypp-identity FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
