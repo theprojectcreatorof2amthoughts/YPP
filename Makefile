@@ -58,3 +58,6 @@ gy++: tools/gypp.c $(EMBEDDED_SOURCE) src/runtime.c src/memory.c src/file_io.c s
 
 test-diagnostics: gy++
 	@sh tests/test_multi_error.sh
+
+test-ypp-identity: ylang++
+	@sh tests/test_ypp_identity.sh
