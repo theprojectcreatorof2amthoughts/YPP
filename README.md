@@ -64,6 +64,28 @@ stat 0
 
 `!#entryuse <inout>` activates the I/O entry package, `yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, and `stat` sets an integer process exit status from 0 to 255. Existing Y-family control-flow, functions, memory, and standard-library capabilities remain available. See [the grammar guide](docs/GRAMMAR.md).
 
+## Classes and objects
+
+Y++ supports classes, per-instance fields, methods, constructors, single inheritance, and dynamic method dispatch:
+
+~~~text
+class Counter
+    stash value = 0
+    define init(start)
+        this.value = start
+    done
+    define add(amount)
+        this.value = this.value + amount
+        give this.value
+    done
+done
+
+stash counter = Counter(10)
+yout || counter.add(5) || finl
+~~~
+
+Use `class Child extends Parent` for single inheritance. The inherited class body initializes the same object before the child body, and child methods can override inherited methods. `this.member` accesses the current instance. See [the grammar guide](docs/GRAMMAR.md) for current limits.
+
 ## Runtime capabilities
 
 The Y_ interpreter core has been ported into YXX's C runtime and linked into a C++20 executable. It provides:
