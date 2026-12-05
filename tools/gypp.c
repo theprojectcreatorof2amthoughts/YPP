@@ -166,7 +166,7 @@ int main(int argc,char**argv) {
         for(size_t i=0;i<input_count;++i)if(!has_extension(inputs[i],".ysro"))all_objects=0;
         if(!all_objects && (input_count!=1 || !has_extension(inputs[0],".ysrpp"))){fputs("gy++: link inputs must be one .ysrpp file or one or more .ysro files\\n",stderr);return 2;}
     }
-    if(has_extension(inputs[0],\".ysrpp\") && ypp_runtime_check_file(inputs[0])!=0)return 1;
+    if(has_extension(inputs[0],".ysrpp") && ypp_runtime_check_file(inputs[0])!=0)return 1;
     for(size_t i=0;i<input_count;++i)if(has_extension(inputs[i],".ysro") && compile_only){fputs("gy++: cannot compile an existing .ysro object\\n",stderr);return 2;}
     char *source=NULL;
     if(has_extension(inputs[0],".ysrpp")){source=read_source(inputs[0]);if(!source)return 1;}
