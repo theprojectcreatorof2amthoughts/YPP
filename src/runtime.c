@@ -57,7 +57,7 @@ struct Expr {
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_INPUT, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -74,6 +74,8 @@ struct Stmt {
         struct { Expr *condition; Stmt *body; } loop;
         struct { char *name; char *parent_name; Stmt *body; } class_decl;
         struct { Expr *object; char *name; Expr *value; } member_assignment;
+        struct { Expr *prompt; char *name; } stream_input;
+        struct { Expr **values; size_t count; bool newline; } stream_output;
     } as;
 };
 
@@ -260,7 +262,6 @@ static void tokenize(Parser *parser, const char *source) {
                 size_t entry_length = (size_t)(cursor - entry_start);
                 if (entry_length == 0 || *cursor != '>') { report_error(line, "expected a valid entry name inside angle brackets"); while (*cursor && *cursor != '\n') ++cursor; continue; }
                 ++cursor;
-                if (entry_length != 5 || strncmp(entry_start, "inout", 5) != 0) { report_error(line, "unknown Y++ entry; currently available: inout"); while (*cursor && *cursor != '\n') ++cursor; continue; }
                 token.kind = T_ENTRYUSE; token.text = copy_range(entry_start, entry_length); add_token(parser, token); continue;
             }
             if (directive_length == 7 && strncmp(start, "yenable", 7) == 0) {
@@ -596,9 +597,55 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else if (match_keyword(p, "yout")) {
             stmt = new_stmt(S_STREAM_OUTPUT, start.line);
             expect(p, T_STREAM, "expected || after yout");
-            stmt->as.expression = parse_expression(p, 1);
-            expect(p, T_STREAM, "expected || after output value");
-            if (!match_keyword(p, "finl")) stmt->line = -stmt->line;
+            for (;;) {
+                Expr *part = parse_expression(p, 1);
+                stmt->as.stream_output.values = realloc(
+                    stmt->as.stream_output.values,
+                    (stmt->as.stream_output.count + 1) * sizeof(Expr *));
+                stmt->as.stream_output.values[stmt->as.stream_output.count++] = part;
+                if (!match(p, T_STREAM)) {
+                    report_error(start.line, "expected || after output value");
+                    break;
+                }
+                if (match_keyword(p, "finl")) {
+                    stmt->as.stream_output.newline = true;
+                    break;
+                }
+                if (peek(p)->kind == T_SEMI || peek(p)->kind == T_EOF ||
+                    peek(p)->line > start.line) break;
+            }
+        } else if (match_keyword(p, "lineread")) {
+            stmt = new_stmt(S_STREAM_INPUT, start.line);
+            expect(p, T_LPAREN, "expected '(' after lineread");
+            expect_keyword(p, "yin");
+            expect(p, T_STREAM, "expected || after yin in lineread");
+            Expr *first = parse_expression(p, 1);
+            if (first && first->kind == E_VARIABLE) {
+                stmt->as.stream_input.name = first->as.name;
+            } else {
+                stmt->as.stream_input.prompt = first;
+                expect(p, T_STREAM, "expected || after lineread prompt");
+                Expr *target = parse_expression(p, 1);
+                if (!target || target->kind != E_VARIABLE)
+                    report_error(start.line, "lineread expects a variable after its prompt");
+                else stmt->as.stream_input.name = target->as.name;
+            }
+            expect(p, T_SEMI, "expected ';' after yin operation inside lineread");
+            expect(p, T_RPAREN, "expected ')' after lineread input operation");
+        } else if (match_keyword(p, "yin")) {
+            stmt = new_stmt(S_STREAM_INPUT, start.line);
+            expect(p, T_STREAM, "expected || after yin");
+            Expr *first = parse_expression(p, 1);
+            expect(p, T_STREAM, "expected || after yin input target or prompt");
+            if (first && first->kind == E_VARIABLE) {
+                stmt->as.stream_input.name = first->as.name;
+            } else {
+                stmt->as.stream_input.prompt = first;
+                Expr *target = parse_expression(p, 1);
+                if (!target || target->kind != E_VARIABLE) report_error(start.line, "yin expects a variable after its prompt");
+                else stmt->as.stream_input.name = target->as.name;
+                expect(p, T_STREAM, "expected || after yin target variable");
+            }
         } else if (match(p, T_ENTRYUSE)) {
             stmt = new_stmt(S_ENTRYUSE, start.line);
             stmt->as.directive_path = previous(p)->text;
@@ -1178,6 +1225,46 @@ static Value evaluate(Expr *expr, Env *env) {
     return nil_value();
 }
 
+static bool load_entry_package(const char *name, Env *env, int line) {
+    if (strcmp(name, "inout") == 0) {
+        inout_enabled = true;
+        return true;
+    }
+
+    const char *libraries[2] = { NULL, NULL };
+    size_t count = 0;
+    if (strcmp(name, "core") == 0) libraries[count++] = "core";
+    else if (strcmp(name, "math") == 0) libraries[count++] = "math";
+    else if (strcmp(name, "mathx") == 0) libraries[count++] = "mathx";
+    else if (strcmp(name, "string") == 0) {
+        libraries[count++] = "strings";
+        libraries[count++] = "stringx";
+    } else if (strcmp(name, "strings") == 0) libraries[count++] = "strings";
+    else if (strcmp(name, "stringx") == 0) libraries[count++] = "stringx";
+    else if (strcmp(name, "convert") == 0 || strcmp(name, "conversion") == 0) libraries[count++] = "convert";
+    else if (strcmp(name, "logic") == 0) libraries[count++] = "logic";
+    else if (strcmp(name, "geometry") == 0) libraries[count++] = "geometry";
+    else if (strcmp(name, "geometry3d") == 0) libraries[count++] = "geometry3d";
+    else if (strcmp(name, "physics") == 0) libraries[count++] = "physics";
+    else if (strcmp(name, "statistics") == 0) libraries[count++] = "statistics";
+    else if (strcmp(name, "testing") == 0) libraries[count++] = "testing";
+    else if (strcmp(name, "validation") == 0) libraries[count++] = "validation";
+    else {
+        report_error(line, "unknown entry package");
+        return false;
+    }
+
+    for (size_t i = 0; i < count && !failed; ++i) {
+        const char *source = y_embedded_library(libraries[i]);
+        if (!source) {
+            report_error(line, "entry package library is missing from this build");
+            return false;
+        }
+        run_source(source, libraries[i], env);
+    }
+    return !failed;
+}
+
 static Result execute(Stmt *stmt, Env *env) {
     if (failed) return (Result){0};
     switch (stmt->kind) {
@@ -1198,13 +1285,26 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_EXPR: (void)evaluate(stmt->as.expression, env); break;
         case S_OUTPUT: write_value(stdout, evaluate(stmt->as.expression, env)); fputc('\n', stdout); break;
         case S_STREAM_OUTPUT:
-            if (!inout_enabled) { report_error(stmt->line < 0 ? -stmt->line : stmt->line, "yout requires !#entryuse <inout>"); break; }
-            write_value(stdout, evaluate(stmt->as.expression, env));
-            if (stmt->line > 0) fputc('\n', stdout);
+            if (!inout_enabled) { report_error(stmt->line, "yout requires !#entryuse <inout>"); break; }
+            for (size_t i = 0; i < stmt->as.stream_output.count; ++i)
+                write_value(stdout, evaluate(stmt->as.stream_output.values[i], env));
+            if (stmt->as.stream_output.newline) fputc('\n', stdout);
             break;
+        case S_STREAM_INPUT: {
+            if (!inout_enabled) { report_error(stmt->line, "yin requires !#entryuse <inout>"); break; }
+            if (stmt->as.stream_input.prompt) {
+                Value prompt = evaluate(stmt->as.stream_input.prompt, env);
+                if (prompt.kind != V_STRING) { report_error(stmt->line, "yin prompt must evaluate to a string"); break; }
+                fputs(prompt.as.string, stdout);
+                fflush(stdout);
+            }
+            Value input = read_input_line(stmt->line);
+            Value *slot = find_value(env, stmt->as.stream_input.name);
+            if (slot) *slot = input; else define_value(env, stmt->as.stream_input.name, input);
+            break;
+        }
         case S_ENTRYUSE:
-            if (strcmp(stmt->as.directive_path, "inout") == 0) inout_enabled = true;
-            else report_error(stmt->line, "unknown entry package");
+            (void)load_entry_package(stmt->as.directive_path, env, stmt->line);
             break;
         case S_STATUS: {
             Value status = evaluate(stmt->as.expression, env);

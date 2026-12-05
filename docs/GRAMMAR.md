@@ -16,6 +16,14 @@ Y++ source currently executes top-level statements in order; it does not yet req
 - `!#entryuse <inout>` activates the standard input/output entry package.
 - `yout || expression || finl` writes a value followed by a newline.
 - `yout || expression ||` writes without adding a newline.
+- `yin || variable ||` reads one line into a variable without displaying a prompt.
+- `yin || "prompt" || variable ||` displays a prompt, then reads one line into the variable.
+- Both `yin` forms require `!#entryuse <inout>`; input is stored as a string.
+- `lineread(yin || variable;)` performs the input operation and captures its result directly into the named variable, which can then be used by `yout`.
+- The prompted capture form is `lineread(yin || "prompt" || variable;)`.
+- `yout` accepts multiple stream segments on one line, for example `yout || "Age: " || age || finl`.
+- `!#entryuse <inout>` enables `yin`, `yout`, and `lineread`.
+- Other embedded entry packages are `core`, `math`, `mathx`, `string`, `strings`, `stringx`, `convert` / `conversion`, `logic`, `geometry`, `geometry3d`, `physics`, `statistics`, `testing`, and `validation`. The `string` entry loads both `strings` and `stringx`.
 - `stat expression` sets the process exit status. It must be an integer from 0 through 255.
 - Use `input()` or `!#inptype("prompt")` for input.
 
@@ -93,7 +101,7 @@ Operators include +, -, *, /, %, **, //, .., ==, ~=, <, <=, >, >=, both, either,
 
 - `!$name` accesses a custom variable. Braced custom names may contain punctuation or spaces.
 - `!#inptype("prompt")` reads one line and returns a string; end-of-file returns void.
-- `!#entryuse <inout>` enables `yout` stream output.
+- `!#entryuse <inout>` enables `yout` stream output and `yin` stream input.
 - `!#inclib %path.hlypp%` executes an embedded .hlypp library.
 - `!#libinc "path.hlypp"` executes an external .hlypp library.
 - `!#adeq "path.yaq"` executes an external Adequit helper in the caller's environment.

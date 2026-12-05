@@ -62,7 +62,9 @@ yout || "Hello, world!" || finl
 stat 0
 ~~~
 
-`!#entryuse <inout>` activates the I/O entry package, `yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, and `stat` sets an integer process exit status from 0 to 255. Existing Y-family control-flow, functions, memory, and standard-library capabilities remain available. See [the grammar guide](docs/GRAMMAR.md).
+`!#entryuse <inout>` activates the I/O entry package, `yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, `yin` reads input with an optional prompt, and `stat` sets an integer process exit status from 0 to 255. Existing Y-family control-flow, functions, memory, and standard-library capabilities remain available. See [the grammar guide](docs/GRAMMAR.md).
+
+Y++ also exposes embedded standard libraries through `!#entryuse`: `core`, `math`, `mathx`, `string`, `strings`, `stringx`, `convert` (or `conversion`), `logic`, `geometry`, `geometry3d`, `physics`, `statistics`, `testing`, and `validation`. These load the matching embedded `.hlypp` helpers into the current program environment. `string` loads both string helper libraries. See [the entry package example](examples/entryuse.ysrpp).
 
 ## Classes and objects
 
@@ -96,7 +98,8 @@ The Y_ interpreter core has been ported into YXX's C runtime and linked into a C
 - when / doit / else / done, repeatwhile / execute / done, and escape.
 - writescrn >^ and errstate <^.
 - Custom variables using !$name and braced custom names.
-- Prompted input with !#inptype("prompt").
+- Stream input with `yin || variable ||` and optional prompts with `yin || "prompt" || variable ||`.
+- Input capture with `lineread(yin || variable;)`, which stores the input in the named variable for later use by `yout`.
 - Embedded !#inclib %path.hlypp%, external !#libinc "path.hlypp", and external !#adeq "path.yaq" imports.
 - Checked byte buffers using memdesig, memread, and memwrite (up to 16 MiB).
 - Y_'s math, geometry, numeric conversion, predicates, aggregation, and string built-ins.
