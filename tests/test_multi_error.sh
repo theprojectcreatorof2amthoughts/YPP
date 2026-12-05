@@ -4,7 +4,7 @@ set -eu
 output="$(mktemp)"
 binary="${TMPDIR:-/tmp}/gypp-multi-error-test"
 
-if ./gy++ tests/multiple_errors.ycpp -o "$binary" > /dev/null 2>"$output"; then
+if ./gy++ tests/multiple_errors.ysrpp -o "$binary" > /dev/null 2>"$output"; then
     echo "FAIL: gy++ accepted a file with syntax errors"
     rm -f "$output" "$binary"
     exit 1

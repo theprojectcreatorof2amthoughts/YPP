@@ -61,12 +61,12 @@ int load_y_module(const char *path) {
 }
 void usage() {
     std::cout << "YLANG++ 0.2.0 - Y++ hybrid C/C++ language runtime\n"
-                 "Usage:\n  ylang++ [script.ycpp]             Run a program (no file starts the REPL)\n"
-                 "  ylang++ --check <file.ycpp>       Parse without executing\n"
-                 "  ylang++ --tokens <file.ycpp>      Display lexical tokens\n"
+                 "Usage:\n  ylang++ [script.ysrpp]             Run a program (no file starts the REPL)\n"
+                 "  ylang++ --check <file.ysrpp>       Parse without executing\n"
+                 "  ylang++ --tokens <file.ysrpp>      Display lexical tokens\n"
                  "  ylang++ --list-libs               List embedded .hlypp libraries\n"
                  "  ylang++ --show-lib <path.hlypp>   Display an embedded library\n"
-                 "  ylang++ --y-module <file.ycm>     Load a compiled Y_ module before the Y++ program\n"
+                 "  ylang++ --y-module <file.ysrm>     Load a compiled Y_ module before the Y++ program\n"
                  "  ylang++ --version                 Show version\n";
 }
 }
@@ -76,8 +76,12 @@ int main(int argc, char **argv) {
     runtime_arguments.push_back(argv[0]);
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--y-module") {
-            if (i + 1 >= argc) { std::cerr << "Y++: --y-module requires a .ycm path\n"; return 2; }
-            if (load_y_module(argv[++i]) != 0) return 1;
+            if (i + 1 >= argc) { std::cerr << "Y++: --y-module requires a .ysrm path\n"; return 2; }
+            const std::string module_path = argv[++i];
+            if (module_path.size() <= 5 || module_path.substr(module_path.size() - 5) != ".ysrm") {
+                std::cerr << "Y++: module files must use the .ysrm extension\n"; return 2;
+            }
+            if (load_y_module(module_path.c_str()) != 0) return 1;
         } else {
             runtime_arguments.push_back(argv[i]);
         }
@@ -98,8 +102,8 @@ int main(int argc, char **argv) {
     if (argc == 3 && std::string(argv[1]) == "--check") return ypp_runtime_check_file(argv[2]);
     if (argc == 3 && std::string(argv[1]) == "--tokens") {
         const std::string path = argv[2];
-        if (path.size() <= 5 || path.substr(path.size() - 5) != ".ycpp") {
-            std::cerr << "YLANG++: source files must use .ycpp\n"; return 2;
+        if (path.size() <= 6 || path.substr(path.size() - 6) != ".ysrpp") {
+            std::cerr << "YLANG++: source files must use .ysrpp\n"; return 2;
         }
         std::ifstream input(path, std::ios::binary);
         if (!input) { std::cerr << "YLANG++: cannot open " << path << '\n'; return 2; }
@@ -113,8 +117,8 @@ int main(int argc, char **argv) {
     if (argc > 2) { usage(); return 2; }
     if (argc == 2) {
         const std::string path = argv[1];
-        if (path.size() <= 5 || path.substr(path.size() - 5) != ".ycpp") {
-            std::cerr << "YLANG++: source files must use the .ycpp extension\n"; return 2;
+        if (path.size() <= 6 || path.substr(path.size() - 6) != ".ysrpp") {
+            std::cerr << "YLANG++: source files must use the .ysrpp extension\n"; return 2;
         }
     }
     return ypp_runtime_main(argc, argv);

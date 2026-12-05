@@ -1,6 +1,6 @@
 # YPP language syntax
 
-YPP keeps Y_'s original language vocabulary and tree-walk execution model. Source programs use .ycpp; Header Library YPP modules use .hlypp.
+YPP keeps Y_'s original language vocabulary and tree-walk execution model. Source programs use .ysrpp; Header Library YPP modules use .hlypp.
 
 ## Statements
 

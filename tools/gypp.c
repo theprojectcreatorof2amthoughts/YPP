@@ -20,7 +20,7 @@
 
 static void usage(FILE *f) {
     fputs("gy++ - YLANG++ native compiler (Clang++ toolchain)\n"
-          "Usage: gy++ <program.ycpp> [-c] [-o output] [-O0|-O1|-O2|-O3] [-g]\n"
+          "Usage: gy++ <program.ysrpp> [-c] [-o output] [-O0|-O1|-O2|-O3] [-g]\n"
           "Options: --clang++ PATH, --xx-warn-all, --xx-warn-extra, --xx-optimize=0..3,\n"
           "         -c (emit a relocatable object), -Wall, -Wextra, -Wpedantic, -Werror, -Wno-WARNING,\n"
           "         -Werror=WARNING, -g, --help, --version\n"
@@ -109,13 +109,13 @@ int main(int argc,char**argv) {
         else if(!strncmp(argv[i],"--xx-optimize=",14)){const char *level=argv[i]+14;if(strlen(level)!=1||level[0]<'0'||level[0]>'3'){fprintf(stderr,"gy++: invalid optimization '%s'\n",argv[i]);return 2;}static char xx_opt[4];snprintf(xx_opt,sizeof(xx_opt),"-O%c",level[0]);opt=xx_opt;}
         else if(!strcmp(argv[i],"-Wall")||!strcmp(argv[i],"-Wextra")||!strcmp(argv[i],"-Wpedantic")||!strcmp(argv[i],"-Werror")||!strncmp(argv[i],"-Wno-",5)||!strncmp(argv[i],"-Werror=",8)){if(warning_count==MAX_FLAGS)return 2;warnings[warning_count++]=argv[i];}
         else if(argv[i][0]=='-'){fprintf(stderr,"gy++: unknown option '%s'\n",argv[i]);return 2;}
-        else if(input){fputs("gy++: only one .ycpp entry file is accepted\n",stderr);return 2;}
+        else if(input){fputs("gy++: only one .ysrpp entry file is accepted\n",stderr);return 2;}
         else input=argv[i];
     }
-    if(!input||(!has_extension(input,".ycpp")&&!has_extension(input,".o"))){usage(stderr);return 2;}
+    if(!input||(!has_extension(input,".ysrpp")&&!has_extension(input,".o"))){usage(stderr);return 2;}
     if (has_extension(input,".o") && compile_only) { fputs("gy++: -c cannot be used when linking an existing object file\\n",stderr); return 2; }
-    if (has_extension(input,".ycpp") && ypp_runtime_check_file(input) != 0) return 1;
-    char *source=has_extension(input,".ycpp")?read_source(input):NULL;if(has_extension(input,".ycpp")&&!source)return 1;
+    if (has_extension(input,".ysrpp") && ypp_runtime_check_file(input) != 0) return 1;
+    char *source=has_extension(input,".ysrpp")?read_source(input):NULL;if(has_extension(input,".ysrpp")&&!source)return 1;
     char *owned=NULL;if(!outarg){owned=default_output(input);outarg=owned;}
     if(compile_only && !has_extension(outarg,".o")){size_t n=strlen(outarg)+3;char *obj=malloc(n);if(!obj){free(source);free(owned);return 2;}snprintf(obj,n,"%s.o",outarg);free(owned);owned=obj;outarg=owned;}
     if(!outarg){free(source);return 2;}
