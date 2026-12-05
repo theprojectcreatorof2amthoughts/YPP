@@ -9,3 +9,5 @@ define main() {
     ytd::yerr || "This is an error message";
     stat 0;
 }
+
+main();

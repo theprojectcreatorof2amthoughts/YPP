@@ -16,6 +16,7 @@ define main() {
     ytd::yerr || "failure";
     stat 1;
 }
+main();
 EOF
 set +e
 "$root/ylang++" "$tmp/error.ysrpp" >"$tmp/status-out.txt" 2>"$tmp/status-err.txt"
