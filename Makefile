@@ -61,3 +61,4 @@ test-diagnostics: gy++
 
 test-ypp-identity: ylang++
 	@sh tests/test_ypp_identity.sh
+\n.PHONY: test-classes\ntest-classes: ylang++\n\t@sh tests/test_classes.sh\n
