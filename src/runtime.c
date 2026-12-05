@@ -638,7 +638,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else) {
                     stmt->as.member_assignment.object->as.name = name.text;
                     stmt->as.member_assignment.name = member.text;
                     stmt->as.member_assignment.value = parse_expression(p, 1);
-                } else { --p->at; --p->at; stmt = new_stmt(S_EXPR, start.line); stmt->as.expression = parse_expression(p, 1); }
+                } else { p->at = before; stmt = new_stmt(S_EXPR, start.line); stmt->as.expression = parse_expression(p, 1); }
             } else if (match(p, T_ASSIGN)) {
                 stmt = new_stmt(S_ASSIGN, start.line); stmt->as.variable.name = name.text;
                 stmt->as.variable.value = parse_expression(p, 1);
@@ -743,6 +743,21 @@ static Value read_input_line(int line) {
     return (Value){ .kind = V_STRING, .as.string = buffer };
 }
 
+static bool initialize_class(Class *class_type, Env *fields, Env *lookup, int line) {
+    if (class_type->parent_name) {
+        Value parent = nil_value();
+        Value *found = find_value(lookup, class_type->parent_name);
+        if (!found || found->kind != V_CLASS) {
+            report_error(line, "parent class is undefined or is not a class");
+            return false;
+        }
+        parent = *found;
+        if (!initialize_class(parent.as.class_type, fields, lookup, line)) return false;
+    }
+    Result result = execute_list(class_type->body, fields);
+    return !failed && !result.returned && !result.broke;
+}
+
 static Value call_function(Expr *expr, Env *env) {
     bool builtin = false;
     if (expr->as.call.callee->kind == E_VARIABLE) {
@@ -752,6 +767,27 @@ static Value call_function(Expr *expr, Env *env) {
     Value callee = builtin ? nil_value() : evaluate(expr->as.call.callee, env);
     Value *args = expr->as.call.count ? calloc(expr->as.call.count, sizeof(Value)) : NULL;
     for (size_t i = 0; i < expr->as.call.count; ++i) args[i] = evaluate(expr->as.call.args[i], env);
+    if (callee.kind == V_CLASS) {
+        Object *object = calloc(1, sizeof(*object));
+        if (!object) { fputs("out of memory\\n", stderr); exit(2); }
+        object->class_type = callee.as.class_type;
+        object->fields = new_env(NULL);
+        Value instance = { .kind = V_OBJECT, .as.object = object };
+        define_value(object->fields, "this", instance);
+        if (!initialize_class(object->class_type, object->fields, env, expr->line)) { free(args); return nil_value(); }
+        Value *constructor = find_value(object->fields, "init");
+        if (constructor && constructor->kind == V_FUNCTION) {
+            Function *function = constructor->as.function;
+            Env *call_env = new_env(function->closure);
+            for (size_t i = 0; i < function->param_count; ++i)
+                define_value(call_env, function->params[i], i < expr->as.call.count ? args[i] : nil_value());
+            (void)execute_list(function->body, call_env);
+        } else if (expr->as.call.count != 0) {
+            report_error(expr->line, "class has no init constructor but arguments were supplied");
+        }
+        free(args);
+        return failed ? nil_value() : instance;
+    }
     if (callee.kind == V_FUNCTION) {
         Function *function = callee.as.function;
         Env *call_env = new_env(function->closure);
