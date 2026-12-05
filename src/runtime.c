@@ -17,7 +17,7 @@ typedef enum {
     T_EOF, T_NAME, T_CUSTOM, T_NUMBER, T_STRING, T_LPAREN, T_RPAREN,
     T_COMMA, T_SEMI, T_PLUS, T_MINUS, T_STAR, T_SLASH, T_PERCENT,
     T_ASSIGN, T_EQ, T_NE, T_LT, T_LE, T_GT, T_GE, T_POWER, T_IDIV, T_CONCAT, T_OUTPUT, T_ERROR_OUTPUT,
-    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT, T_ENTRYUSE, T_STREAM, T_DOT,
+    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT, T_ENTRYUSE, T_STREAM, T_DOT, T_YTD_OP,
     T_LBRACE, T_RBRACE
 } TokenKind;
 
@@ -57,7 +57,7 @@ struct Expr {
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_INPUT, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_ERROR, S_STREAM_INPUT, S_FILE_SAVE, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -76,6 +76,7 @@ struct Stmt {
         struct { Expr *object; char *name; Expr *value; } member_assignment;
         struct { Expr *prompt; char *name; } stream_input;
         struct { Expr **values; size_t count; bool newline; } stream_output;
+        struct { char *path; Expr *contents; bool has_contents; } file_save;
     } as;
 };
 
@@ -85,6 +86,8 @@ static int last_error_line;
 static bool collecting_tokens;
 static bool y_import_enabled;
 static bool inout_enabled;
+static bool err_enabled;
+static bool filsv_enabled;
 static int program_status;
 static const char *active_path = "<input>";
 
@@ -324,6 +327,12 @@ static void tokenize(Parser *parser, const char *source) {
             ++cursor;
             add_token(parser, token);
             continue;
+        }
+        if (strncmp(cursor, "ytd::", 5) == 0 && is_name_start(cursor[5])) {
+            cursor += 5; const char *start = cursor++;
+            while (is_name_char(*cursor)) ++cursor;
+            token.kind = T_YTD_OP; token.text = copy_range(start, (size_t)(cursor - start));
+            add_token(parser, token); continue;
         }
         if (is_name_start(*cursor)) {
             const char *start = cursor++;
@@ -594,30 +603,49 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else if (match_keyword(p, "stat")) {
             stmt = new_stmt(S_STATUS, start.line);
             stmt->as.expression = parse_expression(p, 1);
-        } else if (match_keyword(p, "yout")) {
-            stmt = new_stmt(S_STREAM_OUTPUT, start.line);
-            expect(p, T_STREAM, "expected || after yout");
+        } else if ((peek(p)->kind == T_YTD_OP &&
+                    (strcmp(peek(p)->text, "yout") == 0 || strcmp(peek(p)->text, "yerr") == 0)) || keyword(p, "yout")) {
+            bool namespaced = peek(p)->kind == T_YTD_OP;
+            bool error_stream = namespaced && strcmp(peek(p)->text, "yerr") == 0;
+            if (namespaced) ++p->at; else match_keyword(p, "yout");
+            stmt = new_stmt(error_stream ? S_STREAM_ERROR : S_STREAM_OUTPUT, start.line);
+            expect(p, T_STREAM, "expected || after Y++ stream operation");
             for (;;) {
                 Expr *part = parse_expression(p, 1);
-                stmt->as.stream_output.values = realloc(
-                    stmt->as.stream_output.values,
+                stmt->as.stream_output.values = realloc(stmt->as.stream_output.values,
                     (stmt->as.stream_output.count + 1) * sizeof(Expr *));
                 stmt->as.stream_output.values[stmt->as.stream_output.count++] = part;
-                if (!match(p, T_STREAM)) {
-                    report_error(start.line, "expected || after output value");
-                    break;
-                }
-                if (match_keyword(p, "finl")) {
-                    stmt->as.stream_output.newline = true;
-                    break;
-                }
-                if (peek(p)->kind == T_SEMI || peek(p)->kind == T_EOF ||
-                    peek(p)->line > start.line) break;
+                if (!match(p, T_STREAM)) { report_error(start.line, "expected || after stream value"); break; }
+                if (match_keyword(p, "finl")) { stmt->as.stream_output.newline = true; break; }
+                if (peek(p)->kind == T_SEMI || peek(p)->kind == T_EOF || peek(p)->line > start.line) break;
             }
-        } else if (match_keyword(p, "lineread")) {
+        } else if (peek(p)->kind == T_YTD_OP && strcmp(peek(p)->text, "filsv") == 0) {
+            ++p->at;
+            stmt = new_stmt(S_FILE_SAVE, start.line);
+            expect(p, T_STREAM, "expected || after ytd::filsv");
+            if (match(p, T_STRING)) stmt->as.file_save.path = previous(p)->text;
+            else if (match(p, T_NAME)) {
+                Token path = *previous(p);
+                char *buffer = malloc(strlen(path.text) + 256);
+                if (!buffer) { fputs("out of memory\n", stderr); exit(2); }
+                strcpy(buffer, path.text);
+                while (match(p, T_DOT)) {
+                    Token part = *peek(p);
+                    if (!expect(p, T_NAME, "expected filename extension after '.'")) break;
+                    strcat(buffer, "."); strcat(buffer, part.text);
+                }
+                stmt->as.file_save.path = buffer;
+            } else report_error(peek(p)->line, "expected a filename after ytd::filsv ||");
+            if (match(p, T_STREAM)) {
+                stmt->as.file_save.has_contents = true;
+                stmt->as.file_save.contents = parse_expression(p, 1);
+            }
+        } else if ((peek(p)->kind == T_YTD_OP && strcmp(peek(p)->text, "lineread") == 0) || keyword(p, "lineread")) {
+            if (peek(p)->kind == T_YTD_OP) ++p->at; else match_keyword(p, "lineread");
             stmt = new_stmt(S_STREAM_INPUT, start.line);
             expect(p, T_LPAREN, "expected '(' after lineread");
-            expect_keyword(p, "yin");
+            if (peek(p)->kind == T_YTD_OP && strcmp(peek(p)->text, "yin") == 0) ++p->at;
+            else if (!match_keyword(p, "yin")) report_error(peek(p)->line, "expected yin inside lineread");
             expect(p, T_STREAM, "expected || after yin in lineread");
             Expr *first = parse_expression(p, 1);
             if (first && first->kind == E_VARIABLE) {
@@ -632,7 +660,8 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             }
             expect(p, T_SEMI, "expected ';' after yin operation inside lineread");
             expect(p, T_RPAREN, "expected ')' after lineread input operation");
-        } else if (match_keyword(p, "yin")) {
+        } else if ((peek(p)->kind == T_YTD_OP && strcmp(peek(p)->text, "yin") == 0) || keyword(p, "yin")) {
+            if (peek(p)->kind == T_YTD_OP) ++p->at; else match_keyword(p, "yin");
             stmt = new_stmt(S_STREAM_INPUT, start.line);
             expect(p, T_STREAM, "expected || after yin");
             Expr *first = parse_expression(p, 1);
@@ -1226,10 +1255,9 @@ static Value evaluate(Expr *expr, Env *env) {
 }
 
 static bool load_entry_package(const char *name, Env *env, int line) {
-    if (strcmp(name, "inout") == 0) {
-        inout_enabled = true;
-        return true;
-    }
+    if (strcmp(name, "inout") == 0) { inout_enabled = true; return true; }
+    if (strcmp(name, "err") == 0) { err_enabled = true; return true; }
+    if (strcmp(name, "filsv") == 0) { filsv_enabled = true; return true; }
 
     const char *libraries[2] = { NULL, NULL };
     size_t count = 0;
@@ -1285,11 +1313,23 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_EXPR: (void)evaluate(stmt->as.expression, env); break;
         case S_OUTPUT: write_value(stdout, evaluate(stmt->as.expression, env)); fputc('\n', stdout); break;
         case S_STREAM_OUTPUT:
-            if (!inout_enabled) { report_error(stmt->line, "yout requires !#entryuse <inout>"); break; }
-            for (size_t i = 0; i < stmt->as.stream_output.count; ++i)
-                write_value(stdout, evaluate(stmt->as.stream_output.values[i], env));
+            if (!inout_enabled) { report_error(stmt->line, "ytd::yout requires !#entryuse <inout>"); break; }
+            for (size_t i = 0; i < stmt->as.stream_output.count; ++i) write_value(stdout, evaluate(stmt->as.stream_output.values[i], env));
             if (stmt->as.stream_output.newline) fputc('\n', stdout);
             break;
+        case S_STREAM_ERROR:
+            if (!err_enabled) { report_error(stmt->line, "ytd::yerr requires !#entryuse <err>"); break; }
+            for (size_t i = 0; i < stmt->as.stream_output.count; ++i) write_value(stderr, evaluate(stmt->as.stream_output.values[i], env));
+            if (stmt->as.stream_output.newline) fputc('\n', stderr);
+            break;
+        case S_FILE_SAVE: {
+            if (!filsv_enabled) { report_error(stmt->line, "ytd::filsv requires !#entryuse <filsv>"); break; }
+            FILE *file = fopen(stmt->as.file_save.path, "wb");
+            if (!file) { char message[512]; snprintf(message, sizeof(message), "cannot create file '%s': %s", stmt->as.file_save.path, strerror(errno)); report_error(stmt->line, message); break; }
+            if (stmt->as.file_save.has_contents) write_value(file, evaluate(stmt->as.file_save.contents, env));
+            if (fclose(file) != 0) { char message[512]; snprintf(message, sizeof(message), "failed to finish writing file '%s'", stmt->as.file_save.path); report_error(stmt->line, message); }
+            break;
+        }
         case S_STREAM_INPUT: {
             if (!inout_enabled) { report_error(stmt->line, "yin requires !#entryuse <inout>"); break; }
             if (stmt->as.stream_input.prompt) {
@@ -1448,6 +1488,8 @@ int ypp_runtime_run_source(const char *source, const char *path) {
     diagnostic_count = 0;
     y_import_enabled = false;
     inout_enabled = false;
+    err_enabled = false;
+    filsv_enabled = false;
     program_status = 0;
     if (!source) { report_error(1, "missing embedded source"); return 2; }
     Env *globals = new_env(NULL);
