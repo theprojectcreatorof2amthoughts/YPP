@@ -1,2 +1,0 @@
-## The Y_ module is loaded by the host before this Y++ program runs.
-writescrn >^ "Hello from the Y++ program"
