@@ -25,7 +25,9 @@ jobs:
           ./ylang++ --check tests/runtime.ysrpp
           ./ylang++ --list-libs
           ./ylang++ --show-lib std/math.hlypp
-      - name: Y++ identity syntax test\n        run: sh tests/test_ypp_identity.sh\n      - name: Input directive test
+      - name: Y++ identity syntax test
+        run: sh tests/test_ypp_identity.sh
+      - name: Input directive test
         run: printf 'input-ok\n' | ./ylang++ examples/input.ysrpp | grep -q 'input-ok'
       - name: Build a Y_ module and load it from Y++
         run: |
