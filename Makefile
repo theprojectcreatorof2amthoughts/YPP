@@ -40,7 +40,7 @@ $(BUILD_DIR)/file_io.o: src/file_io.c src/file_io.h | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -c $< -o $@
 $(BUILD_DIR)/embedded_libraries.o: $(EMBEDDED_SOURCE) src/embedded_libraries.h | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -Isrc -c $(EMBEDDED_SOURCE) -o $@
-$(BUILD_DIR)/main.o: src/main.cpp src/runtime.h include/ypp/bridge.h src/embedded_libraries.h | $(BUILD_DIR)
+$(BUILD_DIR)/main.o: src/main.cpp src/runtime.h include/ypp/bridge.h include/y_module.h src/embedded_libraries.h | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 $(BUILD_DIR)/lexer.o: src/lexer.cpp include/ypp/lexer.hpp include/ypp/token.hpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
