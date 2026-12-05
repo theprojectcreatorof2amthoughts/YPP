@@ -46,6 +46,27 @@ static char *default_output(const char *path) {
     if (dot && dot != result) *dot = '\0';
     return result;
 }
+static char *codegen_path_for(const char *argv0) {
+    const char *slash = strrchr(argv0, '/');
+#ifdef _WIN32
+    const char *backslash = strrchr(argv0, '\\\\');
+    if (!slash || (backslash && backslash > slash)) slash = backslash;
+    const char *name = "gypp_codegen.exe";
+    const char separator = slash == NULL ? '\\\\' : *slash;
+#else
+    const char *name = "gypp_codegen";
+    const char separator = '/';
+#endif
+    if (!slash) return dupstr(GYPP_CODEGEN_PATH);
+    size_t directory_length = (size_t)(slash - argv0 + 1);
+    size_t n = directory_length + strlen(name) + 1;
+    char *result = (char *)malloc(n);
+    if (!result) return NULL;
+    memcpy(result, argv0, directory_length);
+    strcpy(result + directory_length, name);
+    (void)separator;
+    return result;
+}
 static int run(char *const argv[]) {
 #ifndef _WIN32
     pid_t pid = fork();
@@ -80,7 +101,7 @@ int main(int argc, char **argv) {
     const char *opt = "-O0";
     char opt_storage[8];
     int debug = 0, compile_only = 0;
-    char *owned_output = NULL, *generated_c = NULL;
+    char *owned_output = NULL, *generated_c = NULL, *codegen_path = NULL;
     if (!clang || !*clang) clang = "clang++";
 
     for (int i = 1; i < argc; ++i) {
@@ -170,8 +191,11 @@ int main(int argc, char **argv) {
         generated_c = (char *)malloc(n);
         if (!generated_c) { free(owned_output); return 2; }
         snprintf(generated_c, n, "%s.gypp.c", outarg);
-        char *codegen_args[] = { (char *)GYPP_CODEGEN_PATH, (char *)inputs[0], generated_c, NULL };
+        codegen_path = codegen_path_for(argv[0]);
+        if (!codegen_path) { free(generated_c); free(owned_output); return 2; }
+        char *codegen_args[] = { codegen_path, (char *)inputs[0], generated_c, NULL };
         int codegen_status = run(codegen_args);
+        free(codegen_path);
         if (codegen_status != 0) {
             free(generated_c); free(owned_output); return codegen_status;
         }
