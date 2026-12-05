@@ -600,6 +600,24 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             stmt->as.expression = parse_expression(p, 1);
             expect(p, T_STREAM, "expected || after output value");
             if (!match_keyword(p, "finl")) stmt->line = -stmt->line;
+        } else if (match_keyword(p, "lineread")) {
+            stmt = new_stmt(S_STREAM_INPUT, start.line);
+            expect(p, T_LPAREN, "expected '(' after lineread");
+            expect_keyword(p, "yin");
+            expect(p, T_STREAM, "expected || after yin in lineread");
+            Expr *first = parse_expression(p, 1);
+            if (first && first->kind == E_VARIABLE) {
+                stmt->as.stream_input.name = first->as.name;
+            } else {
+                stmt->as.stream_input.prompt = first;
+                expect(p, T_STREAM, "expected || after lineread prompt");
+                Expr *target = parse_expression(p, 1);
+                if (!target || target->kind != E_VARIABLE)
+                    report_error(start.line, "lineread expects a variable after its prompt");
+                else stmt->as.stream_input.name = target->as.name;
+            }
+            expect(p, T_SEMI, "expected ';' after yin operation inside lineread");
+            expect(p, T_RPAREN, "expected ')' after lineread input operation");
         } else if (match_keyword(p, "yin")) {
             stmt = new_stmt(S_STREAM_INPUT, start.line);
             expect(p, T_STREAM, "expected || after yin");
