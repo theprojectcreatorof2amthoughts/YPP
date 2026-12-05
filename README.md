@@ -69,16 +69,18 @@ stat 0
 Y++ supports classes, per-instance fields, methods, constructors, single inheritance, and dynamic method dispatch:
 
 ~~~text
-class Counter
-    stash value = 0
-    define init(start)
-        this.value = start
-    done
-    define add(amount)
-        this.value = this.value + amount
-        give this.value
-    done
-done
+class Counter {
+    stash value = 0;
+
+    define init(start) {
+        this.value = start;
+    }
+
+    define add(amount) {
+        this.value = this.value + amount;
+        give this.value;
+    }
+};
 
 stash counter = Counter(10)
 yout || counter.add(5) || finl
