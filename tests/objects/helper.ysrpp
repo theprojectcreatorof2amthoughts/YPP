@@ -1,0 +1,3 @@
+dodef twice(value) {
+    give value * 2;
+}
