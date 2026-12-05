@@ -1,0 +1,7 @@
+!#entryuse <inout>
+
+stash age;
+
+lineread(yin || age;);
+yout || "Captured age: " || age || finl;
+stat 0;
