@@ -9,11 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: theprojectcreatorof2amthoughts/Y_
           ref: feature/y-module-abi
           path: Y_
-      - uses: actions/checkout@v4
       - name: Build with Make
         run: make -j2
       - name: Runtime integration test
