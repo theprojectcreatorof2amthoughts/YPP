@@ -66,6 +66,22 @@ The Y_ interpreter core has been ported into YXX's C runtime and linked into a C
 
 The original Y_ runtime's semantics and vocabulary are retained. YXX-specific file extensions are used for source and header libraries.
 
+## Y_ module interoperability
+
+Y++ can load a separately compiled Y_ module (`.ycm`) before running a `.ycpp` program. The module is built by Y_ with `gyy --module`; it is a loadable native library containing the Y_ runtime and the selected Y_ source modules. Y++ loads it through a small versioned C ABI (`y_module_abi_version`, `y_module_name`, and `y_module_run`). The Y_ module executes with its own Y_ runtime environment; it is not parsed as Y++ and does not share Y++ variables or objects. This first ABI milestone provides reliable module loading and execution. Cross-language value/function exports and shared object marshalling remain future work.
+
+Example:
+
+~~~sh
+# In the Y_ repository
+gyy --module examples/library.yc -o library.ycm
+
+# In the YPP repository
+./ylang++ --y-module ./library.ycm examples/hello.ycpp
+~~~
+
+The `.ycm` file is a platform-native shared library, so build it for the same operating system and architecture as the Y++ host. On Linux it is loaded with the platform dynamic loader; on Windows it is loaded as a DLL.
+
 ## C++ interoperability
 
 The public C-compatible bridge is include/ypp/bridge.h. A C++ host can register functions before starting the interpreter:
