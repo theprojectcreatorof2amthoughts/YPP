@@ -1,6 +1,7 @@
 #include "runtime.h"
 #include "embedded_libraries.h"
 #include "ypp/lexer.hpp"
+#include "y_module.h"
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -34,9 +35,9 @@ int load_y_module(const char *path) {
 #ifdef _WIN32
     HMODULE handle = LoadLibraryA(path);
     if (!handle) { std::cerr << "Y++: cannot load Y_ module '" << path << "' (Windows error " << GetLastError() << ")\n"; return 1; }
-    auto abi = reinterpret_cast<unsigned int (*)(void)>(GetProcAddress(handle, "y_module_abi_version"));
-    auto run = reinterpret_cast<int (*)(void)>(GetProcAddress(handle, "y_module_run"));
-    auto name = reinterpret_cast<const char *(*)(void)>(GetProcAddress(handle, "y_module_name"));
+    auto abi = reinterpret_cast<YModuleAbiVersionFn>(GetProcAddress(handle, "y_module_abi_version"));
+    auto run = reinterpret_cast<YModuleRunFn>(GetProcAddress(handle, "y_module_run"));
+    auto name = reinterpret_cast<YModuleNameFn>(GetProcAddress(handle, "y_module_name"));
 #else
     void *handle = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!handle) { const char *error = dlerror(); std::cerr << "Y++: cannot load Y_ module '" << path << "': " << (error ? error : "unknown loader error") << '\n'; return 1; }
@@ -49,8 +50,8 @@ int load_y_module(const char *path) {
         std::cerr << "Y++: '" << path << "' is not a valid Y_ module (required ABI exports are missing)\n";
         return 1;
     }
-    if (abi() != 1u) {
-        std::cerr << "Y++: incompatible Y_ module ABI in '" << path << "' (expected 1, got " << abi() << ")\n";
+    if (abi() != Y_MODULE_ABI_VERSION) {
+        std::cerr << "Y++: incompatible Y_ module ABI in '" << path << "' (expected " << Y_MODULE_ABI_VERSION << ", got " << abi() << ")\n";
         return 1;
     }
     std::cout << "Y++: loading Y_ module " << name() << '\n';
