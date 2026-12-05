@@ -4,6 +4,11 @@ CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS ?= -Iinclude -Isrc
 LDFLAGS ?=
+ifeq ($(OS),Windows_NT)
+DL_LIBS ?=
+else
+DL_LIBS ?= -ldl
+endif
 .PHONY: all clean libraries help test-diagnostics FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
@@ -42,7 +47,7 @@ $(BUILD_DIR)/lexer.o: src/lexer.cpp include/ypp/lexer.hpp include/ypp/token.hpp 
 $(BUILD_DIR)/parser.o: src/parser.cpp include/ypp/parser.hpp include/ypp/ast.hpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 ylang++: $(C_OBJECTS) $(CPP_OBJECTS)
-	$(CXX) -o $@ $(C_OBJECTS) $(CPP_OBJECTS) -lm $(LDFLAGS)
+	$(CXX) -o $@ $(C_OBJECTS) $(CPP_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
 clean:
 	rm -rf $(BUILD_DIR) ylang++ gy++ ypp
 
