@@ -79,7 +79,7 @@ int main(int argc, char **argv) {
             if (i + 1 >= argc) { std::cerr << "Y++: --y-module requires a .ysrm path\n"; return 2; }
             const std::string module_path = argv[++i];
             if (module_path.size() <= 5 || module_path.substr(module_path.size() - 5) != ".ysrm") {
-                std::cerr << "Y++: module files must use the .ysrm extension\\n"; return 2;
+                std::cerr << "Y++: module files must use the .ysrm extension\n"; return 2;
             }
             if (load_y_module(module_path.c_str()) != 0) return 1;
         } else {
