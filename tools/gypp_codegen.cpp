@@ -46,7 +46,9 @@ public:
                "#include <stdio.h>\n#include <math.h>\n\n";
         for (const auto& prototype : prototypes_) out << prototype << "\n";
         for (const auto& name : calls_) {
-            if (function_names_.count(name) == 0 && name != "printf") {
+            if (function_names_.count(name) == 0 && name != "printf" && name != "fmod" &&
+                name != "sqrt" && name != "pow" && name != "sin" && name != "cos" &&
+                name != "tan" && name != "floor" && name != "ceil" && name != "fabs") {
                 out << "extern double " << name << "();\n";
             }
         }
@@ -135,6 +137,10 @@ private:
             } while (match(ypp::TokenKind::Comma));
         }
         if (!expect(ypp::TokenKind::RightParen, "expected ')' after parameters")) return false;
+        if (name == "main" && !params.empty()) {
+            fail(peek(), "main must not declare parameters in native backend v1");
+            return false;
+        }
         std::ostringstream prototype;
         if (name == "main") prototype << "int main(void);";
         else {
@@ -292,7 +298,8 @@ private:
                 fail(peek(), "string values are currently supported only as direct yout literals");
                 return false;
             }
-            left = {"(" + left.code + " " + op + " " + right.code + ")", false};
+            if (op == "%") left = {"fmod(" + left.code + ", " + right.code + ")", false};
+            else left = {"(" + left.code + " " + op + " " + right.code + ")", false};
         }
         result = std::move(left);
         return true;
