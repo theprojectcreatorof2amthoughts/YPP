@@ -11,7 +11,7 @@ YLANG++ (YXX) is a hybrid C/C++ programming language project: it carries Y_'s in
 
 | Extension | Purpose |
 |---|---|
-| .ycpp | YXX source program |
+| .ysrpp | YXX source program |
 | .hlypp | Header Library YXX |
 | .yaq | External Adequit helper (same executable-helper role as Y_) |
 
@@ -23,9 +23,9 @@ Requires a C11 compiler, a C++20 compiler, GNU Make or CMake 3.20+.
 
 ~~~sh
 make
-./ylang++ examples/hello.ycpp
-./ylang++ tests/runtime.ycpp
-./ylang++ --check examples/hello.ycpp
+./ylang++ examples/hello.ysrpp
+./ylang++ tests/runtime.ysrpp
+./ylang++ --check examples/hello.ysrpp
 ./ylang++ --list-libs
 ./ylang++ --show-lib std/math.hlypp
 ~~~
@@ -33,18 +33,18 @@ make
 Build the native compiler as a separate executable with `make` (or the CMake target):
 
 ~~~sh
-gy++ examples/hello.ycpp -o hello-native
+gy++ examples/hello.ysrpp -o hello-native
 ./hello-native
 ~~~
 
-The `gy++` driver uses `clang++` by default (override with `LLVM_CLANGXX` or `--clang++ PATH`). Before invoking Clang++, it syntax-checks the entry .ycpp file and recursively checks every imported external or embedded .hlypp library. A syntax error in a library therefore stops compilation and reports the library filename and line. It then embeds the selected .ycpp entry source in a native executable and links the YXX C runtime and embedded .hlypp libraries. External imports still resolve from their runtime paths.
+The `gy++` driver uses `clang++` by default (override with `LLVM_CLANGXX` or `--clang++ PATH`). Before invoking Clang++, it syntax-checks the entry .ysrpp file and recursively checks every imported external or embedded .hlypp library. A syntax error in a library therefore stops compilation and reports the library filename and line. It then embeds the selected .ysrpp entry source in a native executable and links the YXX C runtime and embedded .hlypp libraries. External imports still resolve from their runtime paths.
 
 CMake:
 
 ~~~sh
 cmake -S . -B build-cmake
 cmake --build build-cmake --config Release
-./build-cmake/ylang++ examples/hello.ycpp
+./build-cmake/ylang++ examples/hello.ysrpp
 ~~~
 
 Use make clean to remove Make-generated artifacts. Both build systems discover .hlypp files under std/ and embed their contents into the executable.
@@ -68,19 +68,19 @@ The original Y_ runtime's semantics and vocabulary are retained. YXX-specific fi
 
 ## Y_ module interoperability
 
-Y++ can load a separately compiled Y_ module (`.ycm`) before running a `.ycpp` program. The module is built by Y_ with `gyy --module`; it is a loadable native library containing the Y_ runtime and the selected Y_ source modules. Y++ loads it through a small versioned C ABI (`y_module_abi_version`, `y_module_name`, and `y_module_run`). The Y_ module executes with its own Y_ runtime environment; it is not parsed as Y++ and does not share Y++ variables or objects. This first ABI milestone provides reliable module loading and execution. Cross-language value/function exports and shared object marshalling remain future work.
+Y++ can load a separately compiled Y_ module (`.ysrm`) before running a `.ysrpp` program. The module is built by Y_ with `gyy --module`; it is a loadable native library containing the Y_ runtime and the selected Y_ source modules. Y++ loads it through a small versioned C ABI (`y_module_abi_version`, `y_module_name`, and `y_module_run`). The Y_ module executes with its own Y_ runtime environment; it is not parsed as Y++ and does not share Y++ variables or objects. This first ABI milestone provides reliable module loading and execution. Cross-language value/function exports and shared object marshalling remain future work.
 
 Example:
 
 ~~~sh
 # In the Y_ repository
-gyy --module examples/interop_module.yc -o interop_module.ycm
+gyy --module examples/interop_module.ysrc -o interop_module.ysrm
 
 # In the YPP repository
-./ylang++ --y-module ./interop_module.ycm examples/interop_host.ycpp
+./ylang++ --y-module ./interop_module.ysrm examples/interop_host.ysrpp
 ~~~
 
-The `.ycm` file is a platform-native shared library, so build it for the same operating system and architecture as the Y++ host. On Linux it is loaded with the platform dynamic loader; on Windows it is loaded as a DLL.
+The `.ysrm` file is a platform-native shared library, so build it for the same operating system and architecture as the Y++ host. On Linux it is loaded with the platform dynamic loader; on Windows it is loaded as a DLL.
 
 ## C++ interoperability
 
@@ -118,8 +118,8 @@ This is a host-function ABI bridge, not a general C++ header parser or automatic
 
 ## Examples and tests
 
-- examples/hello.ycpp demonstrates functions, conditionals, output, and an embedded library.
-- tests/runtime.ycpp exercises runtime evaluation, recursion, loops, strings, memory, imports, and the C++ host bridge.
+- examples/hello.ysrpp demonstrates functions, conditionals, output, and an embedded library.
+- tests/runtime.ysrpp exercises runtime evaluation, recursion, loops, strings, memory, imports, and the C++ host bridge.
 - .github/workflows/build.yml builds with both Make and CMake and runs smoke tests.
 
 YXX is experimental. It does not claim C++ language compatibility, static type checking, a C++ parser, or direct YXX-to-machine-code translation.
