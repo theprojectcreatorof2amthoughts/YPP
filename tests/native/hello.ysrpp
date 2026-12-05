@@ -1,0 +1,8 @@
+!#entryuse <inout>
+
+dodef main() {
+    stash answer = 6 * 7;
+    ytd::yout || "native-ypp-ok" || finl;
+    ytd::yout || answer || finl;
+    stat 0;
+}

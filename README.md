@@ -14,7 +14,7 @@ YLANG++ (YXX) is a hybrid C/C++ programming language project: it carries Y_'s in
 | .ysrpp | Y++ source program |
 | .ysrc | Imported Y_ source module (when `!#yenable` is enabled) |
 | .ysrm | Compiled Y_ runtime module |
-| .ysro | Relocatable Y++ source-unit object |
+| .ysro | Native relocatable Y++ object file (machine code) |
 | .hlypp | Header Library YXX |
 | .yaq | External Adequit helper (same executable-helper role as Y_) |
 
@@ -36,11 +36,11 @@ make
 Build the native compiler as a separate executable with `make` (or the CMake target):
 
 ~~~sh
-gy++ examples/hello.ysrpp -o hello-native
+gy++ tests/native/hello.ysrpp -o hello-native
 ./hello-native
 ~~~
 
-The `gy++` driver uses `clang++` by default (override with `LLVM_CLANGXX` or `--clang++ PATH`). Before compiling a `.ysrpp` file, it syntax-checks the source and recursively checks imported external or embedded `.hlypp` libraries. A syntax error in an imported library stops compilation. Direct compilation embeds the selected source in a native executable and links the Y++ runtime. With `-c`, the driver emits a native relocatable `.ysro` object containing one Y++ source unit. The linker accepts multiple `.ysro` files, combines their source units in the supplied order, and links the Y++ runtime once. These are relocatable native object files, not shared libraries; use the same object path spelling at compile and link time so the generated unit symbols match.
+The `gy++` driver uses `clang++` by default (override with `LLVM_CLANGXX` or `--clang++ PATH`) and the `gypp_codegen` frontend. Native backend v1 translates a deliberately small Y++ subset into C, then uses Clang to produce machine code: top-level `dodef` functions, numeric `stash` locals, arithmetic and comparison expressions, function calls, `give`, `stat`, and `ytd::yout` with literal strings or numeric values. `!#entryuse <inout>` is accepted; imported `.hlypp` libraries, classes, loops, conditionals, string variables, and other unsupported constructs are rejected with a diagnostic rather than silently falling back to the interpreter. Use `ylang++` for the full interpreter-supported language while native coverage expands. With `-c`, `gy++` emits a genuine platform-native relocatable `.ysro` object containing compiled machine code. The linker accepts multiple `.ysro` files and links them without embedding or invoking the Y++ interpreter runtime. The `.ysro` format follows the host object format (ELF on Linux, COFF on Windows).
 
 CMake:
 
@@ -50,7 +50,7 @@ cmake --build build-cmake --config Release
 ./build-cmake/ylang++ examples/hello.ysrpp
 ~~~
 
-Use make clean to remove Make-generated artifacts. Both build systems discover .hlypp files under std/ and embed their contents into the executable.
+Run `make test-native` to exercise native code generation, object emission, and multi-object linking. Use make clean to remove Make-generated artifacts. Both build systems discover .hlypp files under std/ and embed their contents into the executable.
 
 ## Y++ language identity
 

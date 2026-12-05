@@ -50,12 +50,24 @@ $(BUILD_DIR)/parser.o: src/parser.cpp include/ypp/parser.hpp include/ypp/ast.hpp
 ylang++: $(C_OBJECTS) $(CPP_OBJECTS)
 	$(CXX) -o $@ $(C_OBJECTS) $(CPP_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
 clean:
-	rm -rf $(BUILD_DIR) ylang++ gy++ ypp
+	rm -rf $(BUILD_DIR) ylang++ gy++ gypp_codegen ypp
 
-# YPP native compiler: embeds .ysrpp source and links it with the YPP runtime.
-GYPP_ROOT := $(CURDIR)
-gy++: tools/gypp.c $(EMBEDDED_SOURCE) src/runtime.c src/memory.c src/file_io.c src/runtime.h include/ypp/bridge.h
-	$(CC) $(CFLAGS) $(CPPFLAGS) -DGYPP_PROJECT_ROOT='"$(GYPP_ROOT)"' -DGYPP_EMBEDDED_SOURCE='"$(CURDIR)/$(EMBEDDED_SOURCE)"' -o '$@' tools/gypp.c src/runtime.c src/memory.c src/file_io.c $(EMBEDDED_SOURCE) -lm
+# Y++ native code generator and compiler driver.
+gypp_codegen: tools/gypp_codegen.cpp src/lexer.cpp include/ypp/lexer.hpp include/ypp/token.hpp
+	$(CXX) $(CXXFLAGS) -Iinclude -o '$@' tools/gypp_codegen.cpp src/lexer.cpp
+
+gy++: tools/gypp.c gypp_codegen
+	$(CC) $(CFLAGS) -o '$@' tools/gypp.c
+
+test-native: gy++
+	@mkdir -p $(BUILD_DIR)
+	@./gy++ tests/native/hello.ysrpp -o $(BUILD_DIR)/native-hello
+	@$(BUILD_DIR)/native-hello | grep -q 'native-ypp-ok'
+	@$(BUILD_DIR)/native-hello | grep -q '^42$$'
+	@./gy++ tests/native/helper.ysrpp -c -o $(BUILD_DIR)/helper.ysro
+	@./gy++ tests/native/main.ysrpp -c -o $(BUILD_DIR)/main.ysro
+	@./gy++ $(BUILD_DIR)/helper.ysro $(BUILD_DIR)/main.ysro -o $(BUILD_DIR)/native-multi
+	@$(BUILD_DIR)/native-multi | grep -q '^42$$'
 
 test-diagnostics: gy++
 	@sh tests/test_multi_error.sh
@@ -63,6 +75,7 @@ test-diagnostics: gy++
 test-ypp-identity: ylang++
 	@sh tests/test_ypp_identity.sh
 
-.PHONY: test-classes
 test-classes: ylang++
 	@sh tests/test_classes.sh
+
+.PHONY: test-native test-diagnostics test-ypp-identity test-classes
