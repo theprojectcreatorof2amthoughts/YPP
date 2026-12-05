@@ -117,7 +117,7 @@ static int link_wrapper_file(const char *path,const char *const inputs[],size_t 
     }
     if(ok)ok=fputs(" combined = malloc(total); if (!combined) return 2; combined[0] = 0;\\n",f)>=0;
     for(size_t i=0;i<count&&ok;++i)
-        ok=fprintf(f," strcat(combined, unit_%zu); strcat(combined, \\"\\\\n\\");\\n",i)>=0;
+        ok=fprintf(f," strcat(combined, unit_%zu); strcat(combined, (const char[]){10,0});\n",i)>=0;
     if(ok)ok=fputs(" ypp_register_native(\\"cpp_add\\", gypp_cpp_add); status = ypp_runtime_run_source(combined, \\"<linked .ysro units>\\"); free(combined); return status;\\n}\\n",f)>=0;
     if(fclose(f))ok=0;
     return ok;
