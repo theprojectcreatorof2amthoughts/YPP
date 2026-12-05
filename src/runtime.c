@@ -612,7 +612,8 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     stmt->as.stream_output.newline = true;
                     break;
                 }
-                if (peek(p)->kind == T_SEMI) break;
+                if (peek(p)->kind == T_SEMI || peek(p)->kind == T_EOF ||
+                    peek(p)->line > start.line) break;
             }
         } else if (match_keyword(p, "lineread")) {
             stmt = new_stmt(S_STREAM_INPUT, start.line);
