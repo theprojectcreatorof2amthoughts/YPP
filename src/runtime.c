@@ -1624,7 +1624,7 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     }
     const char *old_path = active_path;
     active_path = path ? path : "<input>";
-    Parser parser = { .path = active_path };
+    Parser parser = { .path = active_path, .legacy_source = path && strlen(path) >= 5 && strcmp(path + strlen(path) - 5, ".ysrc") == 0 };
     tokenize(&parser, source);
     Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF)
