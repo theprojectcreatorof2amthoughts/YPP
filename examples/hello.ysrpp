@@ -1,0 +1,11 @@
+!#inclib %std/math.hlypp%
+stash score = 100
+define greet(name)
+    writescrn >^ "Hello, " .. name
+done
+when score >= 50 doit
+    greet("YPP")
+    writescrn >^ square(9)
+else
+    writescrn >^ "Keep learning"
+done
