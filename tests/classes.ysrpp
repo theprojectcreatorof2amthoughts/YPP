@@ -1,28 +1,30 @@
 !#entryuse <inout>
 
-class Counter
-    stash value = 0
-    define init(start)
-        this.value = start
-    done
-    define add(amount)
-        this.value = this.value + amount
-        give this.value
-    done
-done
+class Counter {
+    stash value = 0;
 
-class BonusCounter extends Counter
-    define add(amount)
-        this.value = this.value + amount * 2
-        give this.value
-    done
-done
+    define init(start) {
+        this.value = start;
+    }
 
-stash counter = Counter(10)
-yout || counter.add(5) || finl
-yout || counter.value || finl
+    define add(amount) {
+        this.value = this.value + amount;
+        give this.value;
+    }
+};
 
-stash bonus = BonusCounter(3)
-yout || bonus.add(4) || finl
-yout || type(bonus) || finl
-stat 0
+class BonusCounter extends Counter {
+    define add(amount) {
+        this.value = this.value + amount * 2;
+        give this.value;
+    }
+};
+
+stash counter = Counter(10);
+yout || counter.add(5) || finl;
+yout || counter.value || finl;
+
+stash bonus = BonusCounter(3);
+yout || bonus.add(4) || finl;
+yout || type(bonus) || finl;
+stat 0;
