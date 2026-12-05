@@ -615,7 +615,11 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 stmt->as.stream_output.values = realloc(stmt->as.stream_output.values,
                     (stmt->as.stream_output.count + 1) * sizeof(Expr *));
                 stmt->as.stream_output.values[stmt->as.stream_output.count++] = part;
-                if (!match(p, T_STREAM)) { report_error(start.line, "expected || after stream value"); break; }
+                if (!match(p, T_STREAM)) {
+                    if (peek(p)->kind == T_SEMI || peek(p)->kind == T_EOF || peek(p)->line > start.line) break;
+                    report_error(start.line, "expected || after stream value");
+                    break;
+                }
                 if (match_keyword(p, "finl")) { stmt->as.stream_output.newline = true; break; }
                 if (peek(p)->kind == T_SEMI || peek(p)->kind == T_EOF || peek(p)->line > start.line) break;
             }
