@@ -1235,7 +1235,7 @@ int ypp_runtime_run_source(const char *source, const char *path) {
     if (!source) { report_error(1, "missing embedded source"); return 2; }
     Env *globals = new_env(NULL);
     (void)run_source(source, path ? path : "<embedded>", globals);
-    return failed ? 1 : 0;
+    return failed ? 1 : program_status;
 }
 
 static bool check_source_recursive(const char *source, const char *path, unsigned depth);
