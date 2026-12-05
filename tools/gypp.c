@@ -66,10 +66,10 @@ static int write_c_string(FILE*f,const char*s) {
         if(fprintf(f,"\\\\%03o",(unsigned)*p)<0)return 0;
     return fputc('"',f)!=EOF;
 }
-static int source_unit_file(const char *path,const char *source,const char *source_path) {
+static int source_unit_file(const char *path,const char *object_path,const char *source,const char *source_path) {
     FILE*f=fopen(path,"wb");
     if(!f){fprintf(stderr,"gy++: error: cannot create %s: %s\\n",path,strerror(errno));return 0;}
-    uint64_t h=path_hash(path);
+    uint64_t h=path_hash(object_path);
     int ok=fputs("#include <stddef.h>\\n",f)>=0
         &&fprintf(f,"const char *gypp_unit_%016llx_source(void) { return ",(unsigned long long)h)>=0
         &&write_c_string(f,source)
@@ -166,7 +166,7 @@ int main(int argc,char**argv) {
         for(size_t i=0;i<input_count;++i)if(!has_extension(inputs[i],".ysro"))all_objects=0;
         if(!all_objects && (input_count!=1 || !has_extension(inputs[0],".ysrpp"))){fputs("gy++: link inputs must be one .ysrpp file or one or more .ysro files\\n",stderr);return 2;}
     }
-    if(compile_only && ypp_runtime_check_file(inputs[0])!=0)return 1;
+    if(has_extension(inputs[0],\".ysrpp\") && ypp_runtime_check_file(inputs[0])!=0)return 1;
     for(size_t i=0;i<input_count;++i)if(has_extension(inputs[i],".ysro") && compile_only){fputs("gy++: cannot compile an existing .ysro object\\n",stderr);return 2;}
     char *source=NULL;
     if(has_extension(inputs[0],".ysrpp")){source=read_source(inputs[0]);if(!source)return 1;}
@@ -180,7 +180,7 @@ int main(int argc,char**argv) {
     if(!wrapper||!inc||!include_dir||!rt||!mem||!io){fputs("gy++: out of memory\\n",stderr);free(source);free(owned);return 2;}
     snprintf(wrapper,wn,"%s.gypp.c",outarg);
     int generated=0;
-    if(compile_only)generated=source_unit_file(wrapper,source,inputs[0]);
+    if(compile_only)generated=source_unit_file(wrapper,outarg,source,inputs[0]);
     else if(has_extension(inputs[0],".ysrpp"))generated=direct_wrapper_file(wrapper,source,inputs[0]);
     else generated=link_wrapper_file(wrapper,inputs,input_count);
     if(!generated){free(source);free(owned);free(wrapper);free(inc);free(include_dir);free(rt);free(mem);free(io);return 2;}
