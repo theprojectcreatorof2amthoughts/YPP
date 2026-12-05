@@ -262,7 +262,6 @@ static void tokenize(Parser *parser, const char *source) {
                 size_t entry_length = (size_t)(cursor - entry_start);
                 if (entry_length == 0 || *cursor != '>') { report_error(line, "expected a valid entry name inside angle brackets"); while (*cursor && *cursor != '\n') ++cursor; continue; }
                 ++cursor;
-                if (entry_length != 5 || strncmp(entry_start, "inout", 5) != 0) { report_error(line, "unknown Y++ entry; currently available: inout"); while (*cursor && *cursor != '\n') ++cursor; continue; }
                 token.kind = T_ENTRYUSE; token.text = copy_range(entry_start, entry_length); add_token(parser, token); continue;
             }
             if (directive_length == 7 && strncmp(start, "yenable", 7) == 0) {
