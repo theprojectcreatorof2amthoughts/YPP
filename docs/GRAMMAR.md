@@ -7,11 +7,13 @@ Y++ is the C++-inspired member of the Y language family. It shares selected Y_ v
 ~~~text
 !#entryuse <inout>
 
-yout || "Hello, world!" || finl
-stat 0
+dodef main() {
+    ytd::yout || "Hello, world!" || finl;
+    stat 0;
+}
 ~~~
 
-Y++ source currently executes top-level statements in order; it does not yet require a `main` function.
+Top-level statements and imports are processed first. If a top-level `dodef main()` exists, Y++ invokes it automatically once initialization is complete. The automatic entry function must take no parameters. Programs may still use top-level statements without declaring `main`.
 
 - `!#entryuse <inout>` activates the standard input/output entry package.
 - `yout || expression || finl` writes a value followed by a newline.
@@ -31,7 +33,10 @@ Y++ source currently executes top-level statements in order; it does not yet req
 
 ~~~text
 stash variable = expression
-define function_name(parameter, ...) {
+dodef function_name(parameter, ...) {
+    define local_helper(parameter, ...) {
+        statements;
+    }
     statements;
 }
 when condition doit
@@ -51,7 +56,7 @@ memwrite(!$buffer, index, byte)
 stash value = memread(!$buffer, index)
 ~~~
 
-Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop.
+Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop. Top-level functions use `dodef`. A `define` helper may only be declared inside a `dodef` function and is local to that function invocation. Class methods and constructors retain `define` inside class bodies.
 
 ## Classes and objects
 
@@ -84,7 +89,7 @@ yout || counter.value || finl
 - `class Name { ... }` declares a class.
 - `class Child extends Parent { ... }` declares a single-inheritance relationship.
 - `stash field = value` inside a class body initializes a per-instance field.
-- `define method(parameters) { ... }` declares an instance method.
+- `define method(parameters) { ... }` declares an instance method inside a class body.
 - `define init(parameters) { ... }` is the optional constructor; class calls create instances and pass constructor arguments to `init`.
 - `this.field` reads or assigns a field on the current instance.
 - `object.method(arguments)` invokes a method. Child methods override inherited methods.
