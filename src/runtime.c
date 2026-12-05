@@ -17,7 +17,7 @@ typedef enum {
     T_EOF, T_NAME, T_CUSTOM, T_NUMBER, T_STRING, T_LPAREN, T_RPAREN,
     T_COMMA, T_SEMI, T_PLUS, T_MINUS, T_STAR, T_SLASH, T_PERCENT,
     T_ASSIGN, T_EQ, T_NE, T_LT, T_LE, T_GT, T_GE, T_POWER, T_IDIV, T_CONCAT, T_OUTPUT, T_ERROR_OUTPUT,
-    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT
+    T_LIBINC, T_EMBEDDED_LIBRARY, T_ADEQUIT, T_YENABLE, T_YIMPORT, T_ENTRYUSE, T_STREAM
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
@@ -51,7 +51,7 @@ struct Expr {
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_ENTRYUSE } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -74,6 +74,8 @@ static unsigned diagnostic_count;
 static int last_error_line;
 static bool collecting_tokens;
 static bool y_import_enabled;
+static bool inout_enabled;
+static int program_status;
 static const char *active_path = "<input>";
 
 static void report_error(int line, const char *message) {
@@ -242,6 +244,17 @@ static void tokenize(Parser *parser, const char *source) {
                 add_token(parser, token);
                 continue;
             }
+            if (directive_length == 8 && strncmp(start, "entryuse", 8) == 0) {
+                while (*cursor == ' ' || *cursor == '\t') ++cursor;
+                if (*cursor++ != '<') { report_error(line, "expected '<entry-name>' after !#entryuse"); while (*cursor && *cursor != '\n') ++cursor; continue; }
+                const char *entry_start = cursor;
+                while (is_name_char(*cursor)) ++cursor;
+                size_t entry_length = (size_t)(cursor - entry_start);
+                if (entry_length == 0 || *cursor != '>') { report_error(line, "expected a valid entry name inside angle brackets"); while (*cursor && *cursor != '\n') ++cursor; continue; }
+                ++cursor;
+                if (entry_length != 5 || strncmp(entry_start, "inout", 5) != 0) { report_error(line, "unknown Y++ entry; currently available: inout"); while (*cursor && *cursor != '\n') ++cursor; continue; }
+                token.kind = T_ENTRYUSE; token.text = copy_range(entry_start, entry_length); add_token(parser, token); continue;
+            }
             if (directive_length == 7 && strncmp(start, "yenable", 7) == 0) {
                 while (*cursor == ' ' || *cursor == '\t') ++cursor;
                 if (*cursor++ != '=') { report_error(line, "expected '=' after !#yenable"); while (*cursor && *cursor != '\n') ++cursor; continue; }
@@ -344,6 +357,7 @@ static void tokenize(Parser *parser, const char *source) {
             case '(': token.kind = T_LPAREN; break; case ')': token.kind = T_RPAREN; break;
             case ',': token.kind = T_COMMA; break; case ';': token.kind = T_SEMI; break;
             case '+': token.kind = T_PLUS; break; case '-': token.kind = T_MINUS; break;
+            case '|': if (*cursor == '|') { ++cursor; token.kind = T_STREAM; } else { report_error(line, "expected '||' stream operator"); continue; } break;
             case '*': if (*cursor == '*') { ++cursor; token.kind = T_POWER; } else token.kind = T_STAR; break;
             case '/': if (*cursor == '/') { ++cursor; token.kind = T_IDIV; } else token.kind = T_SLASH; break;
             case '.': if (*cursor == '.') { ++cursor; token.kind = T_CONCAT; } else { report_error(line, "a single '.' is not an operator"); continue; } break;
@@ -532,6 +546,18 @@ static Stmt *parse_block(Parser *p, bool stop_at_else) {
             expect_keyword(p, "execute");
             stmt->as.loop.body = parse_block(p, false);
             expect_keyword(p, "done");
+        } else if (match_keyword(p, "stat")) {
+            stmt = new_stmt(S_STATUS, start.line);
+            stmt->as.expression = parse_expression(p, 1);
+        } else if (match_keyword(p, "yout")) {
+            stmt = new_stmt(S_STREAM_OUTPUT, start.line);
+            expect(p, T_STREAM, "expected || after yout");
+            stmt->as.expression = parse_expression(p, 1);
+            expect(p, T_STREAM, "expected || after output value");
+            if (!match_keyword(p, "finl")) stmt->line = -stmt->line;
+        } else if (match(p, T_ENTRYUSE)) {
+            stmt = new_stmt(S_ENTRYUSE, start.line);
+            stmt->as.directive_path = previous(p)->text;
         } else if (match_keyword(p, "give")) {
             stmt = new_stmt(S_RETURN, start.line);
             if (peek(p)->kind != T_SEMI && !keyword(p, "done") && peek(p)->kind != T_EOF)
@@ -1063,6 +1089,22 @@ static Result execute(Stmt *stmt, Env *env) {
         }
         case S_EXPR: (void)evaluate(stmt->as.expression, env); break;
         case S_OUTPUT: write_value(stdout, evaluate(stmt->as.expression, env)); fputc('\n', stdout); break;
+        case S_STREAM_OUTPUT:
+            if (!inout_enabled) { report_error(stmt->line < 0 ? -stmt->line : stmt->line, "yout requires !#entryuse <inout>"); break; }
+            write_value(stdout, evaluate(stmt->as.expression, env));
+            if (stmt->line > 0) fputc('\n', stdout);
+            break;
+        case S_ENTRYUSE:
+            if (strcmp(stmt->as.directive_path, "inout") == 0) inout_enabled = true;
+            else report_error(stmt->line, "unknown entry package");
+            break;
+        case S_STATUS: {
+            Value status = evaluate(stmt->as.expression, env);
+            if (status.kind != V_NUMBER || !isfinite(status.as.number) || floor(status.as.number) != status.as.number || status.as.number < 0 || status.as.number > 255)
+                report_error(stmt->line, "stat expects an integer exit status from 0 to 255");
+            else program_status = (int)status.as.number;
+            break;
+        }
         case S_ERROR_OUTPUT: write_value(stderr, evaluate(stmt->as.expression, env)); fputc('\n', stderr); break;
         case S_MEMORY: {
             Value size_value = evaluate(stmt->as.memory.size, env); double size;
@@ -1188,6 +1230,8 @@ int ypp_runtime_run_source(const char *source, const char *path) {
     failed = false;
     diagnostic_count = 0;
     y_import_enabled = false;
+    inout_enabled = false;
+    program_status = 0;
     if (!source) { report_error(1, "missing embedded source"); return 2; }
     Env *globals = new_env(NULL);
     (void)run_source(source, path ? path : "<embedded>", globals);
@@ -1315,7 +1359,9 @@ int ypp_runtime_check_file(const char *path) {
 
 int ypp_runtime_main(int argc, char **argv) {
     Env *globals = new_env(NULL);
-    if (argc == 2 && strcmp(argv[1], "--version") == 0) {
+    program_status = 0;
+    inout_enabled = false;
+    if (argc == 2 && strcmp(argv[1], "--version") == 0 {
         printf("YPP %s\n", YPP_VERSION);
         return 0;
     }
@@ -1324,7 +1370,7 @@ int ypp_runtime_main(int argc, char **argv) {
         char *source = read_entire_file(argv[1], NULL);
         if (!source) return 1;
         run_source(source, argv[1], globals); free(source);
-        return failed ? 1 : 0;
+        return failed ? 1 : program_status;
     }
     char line[4096];
     fputs("YPP interactive mode (Ctrl-D to exit)\n", stdout);
