@@ -644,8 +644,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 stmt->as.file_save.has_contents = true;
                 stmt->as.file_save.contents = parse_expression(p, 1);
             }
-        } else if ((peek(p)->kind == T_YTD_OP && strcmp(peek(p)->text, "lineread") == 0) || keyword(p, "lineread")) {
-            if (peek(p)->kind == T_YTD_OP) ++p->at; else match_keyword(p, "lineread");
+        } else if (match_keyword(p, "lineread")) {
             stmt = new_stmt(S_STREAM_INPUT, start.line);
             expect(p, T_LPAREN, "expected '(' after lineread");
             if (peek(p)->kind == T_YTD_OP && strcmp(peek(p)->text, "yin") == 0) ++p->at;
