@@ -45,7 +45,7 @@ static int has_extension(const char *path,const char *ext) {
     size_t a=strlen(path),b=strlen(ext); return a>=b && strcmp(path+a-b,ext)==0;
 }
 static uint64_t path_hash(const char *s) {
-    uint64_t h=1469598103934665603ULL;
+    uint64_t h=14695981039346656037ULL;
     for(const unsigned char *p=(const unsigned char*)s;*p;++p){h^=*p;h*=1099511628211ULL;}
     return h;
 }
