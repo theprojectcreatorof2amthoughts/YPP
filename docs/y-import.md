@@ -2,7 +2,7 @@
 
 Y++ can import a Y_ source module with the opt-in directives:
 
-```ycpp
+```ysrpp
 !#yenable = 1
 !#yimport "math.ysrc"
 
