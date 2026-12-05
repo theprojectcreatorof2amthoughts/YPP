@@ -5,6 +5,7 @@
 #include <cctype>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -49,7 +50,14 @@ public:
             if (function_names_.count(name) == 0 && name != "printf" && name != "fmod" &&
                 name != "sqrt" && name != "pow" && name != "sin" && name != "cos" &&
                 name != "tan" && name != "floor" && name != "ceil" && name != "fabs") {
-                out << "extern double " << name << "();\n";
+                out << "extern double " << name << "(";
+                const auto arity = call_arities_.find(name);
+                if (arity == call_arities_.end() || arity->second == 0) out << "void";
+                else for (std::size_t i = 0; i < arity->second; ++i) {
+                    if (i) out << ", ";
+                    out << "double";
+                }
+                out << ");\n";
             }
         }
         if (!prototypes_.empty() || !calls_.empty()) out << '\n';
@@ -334,7 +342,6 @@ private:
             if (name == "true") { result = {"1", false}; return true; }
             if (name == "false") { result = {"0", false}; return true; }
             if (match(ypp::TokenKind::LeftParen)) {
-                calls_.insert(name);
                 std::vector<std::string> args;
                 if (!check(ypp::TokenKind::RightParen)) {
                     do {
@@ -347,6 +354,12 @@ private:
                     } while (match(ypp::TokenKind::Comma));
                 }
                 if (!expect(ypp::TokenKind::RightParen, "expected ')' after function arguments")) return false;
+                const auto inserted = call_arities_.emplace(name, args.size());
+                if (!inserted.second && inserted.first->second != args.size()) {
+                    fail(peek(), "function '" + name + "' is called with inconsistent argument counts");
+                    return false;
+                }
+                calls_.insert(name);
                 std::ostringstream call;
                 call << name << '(';
                 for (std::size_t i = 0; i < args.size(); ++i) {
@@ -369,6 +382,7 @@ private:
     int indent_{1};
     std::string error_;
     std::set<std::string> calls_;
+    std::map<std::string, std::size_t> call_arities_;
     std::set<std::string> function_names_;
     std::vector<std::string> prototypes_;
     std::vector<std::string> functions_;
