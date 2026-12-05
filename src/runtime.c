@@ -22,7 +22,7 @@ typedef enum {
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
-typedef struct { Token *items; size_t count, capacity, at; const char *path; } Parser;
+typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, class_depth; } Parser;
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 typedef struct Function Function;
@@ -36,7 +36,7 @@ typedef struct {
     union { double number; char *string; bool boolean; Function *function; Memory *memory; Class *class_type; Object *object; } as;
 } Value;
 
-struct Function { char *name; char **params; size_t param_count; Stmt *body; Env *closure; };
+struct Function { char *name; char **params; size_t param_count; Stmt *body; Env *closure; bool dodef; };
 struct Class { char *name; char *parent_name; Stmt *body; };
 struct Object { Class *class_type; Env *fields; };
 struct Env { char **names; Value *values; size_t count, capacity; Env *parent; };
@@ -68,7 +68,7 @@ struct Stmt {
         struct { char *name; Expr *size; } memory;
         char *embedded_library;
         char *directive_path;
-        struct { char *name; char **params; size_t count; Stmt *body; } function;
+        struct { char *name; char **params; size_t count; Stmt *body; bool dodef; } function;
         struct { Expr *value; } returned;
         struct { Expr *condition; Stmt *yes, *no; } conditional;
         struct { Expr *condition; Stmt *body; } loop;
@@ -532,6 +532,7 @@ static Expr *parse_expression(Parser *p, int minimum) {
 }
 
 static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
+    ++p->block_depth;
     Stmt *head = NULL, **tail = &head;
     while (peek(p)->kind != T_EOF && !keyword(p, "done") &&
            !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) {
@@ -547,12 +548,18 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 stmt = new_stmt(S_LOCAL, start.line); stmt->as.variable.name = name.text;
                 if (match(p, T_ASSIGN)) stmt->as.variable.value = parse_expression(p, 1);
             }
-        } else if (match_keyword(p, "define")) {
+        } else if (match_keyword(p, "dodef") || match_keyword(p, "define")) {
+            bool is_dodef = strcmp(previous(p)->text, "dodef") == 0;
+            if (is_dodef && (p->block_depth != 1 || p->class_depth != 0))
+                report_error(start.line, "dodef declarations are only allowed at the program's top level");
+            if (!is_dodef && p->dodef_depth == 0 && p->class_depth == 0)
+                report_error(start.line, "define is only allowed inside a dodef function or class body");
             Token name = *peek(p);
             if (!expect(p, T_NAME, "expected a procedure name")) {
                 stmt = NULL;
             } else {
                 stmt = new_stmt(S_FUNCTION, start.line); stmt->as.function.name = name.text;
+                stmt->as.function.dodef = is_dodef;
                 expect(p, T_LPAREN, "expected '(' after procedure name");
                 if (!match(p, T_RPAREN)) {
                     do {
@@ -564,7 +571,9 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     expect(p, T_RPAREN, "expected ')' after parameters");
                 }
                 if (match(p, T_LBRACE)) {
+                    if (is_dodef) ++p->dodef_depth;
                     stmt->as.function.body = parse_block(p, false, true);
+                    if (is_dodef) --p->dodef_depth;
                     expect(p, T_RBRACE, "expected '}' after function body");
                 } else {
                     /* Keep existing Y-family source working while braces become the
@@ -584,7 +593,9 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     if (expect(p, T_NAME, "expected a parent class name after extends")) stmt->as.class_decl.parent_name = parent.text;
                 }
                 expect(p, T_LBRACE, "expected '{' before class body");
+                ++p->class_depth;
                 stmt->as.class_decl.body = parse_block(p, false, true);
+                --p->class_depth;
                 expect(p, T_RBRACE, "expected '}' after class body");
             }
         } else if (match_keyword(p, "when")) {
@@ -758,6 +769,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 !(stop_at_else && keyword(p, "else"))) ++p->at;
         }
     }
+    --p->block_depth;
     return head;
 }
 
@@ -1438,7 +1450,7 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_FUNCTION: {
             Function *function = calloc(1, sizeof(*function));
             function->name = stmt->as.function.name; function->params = stmt->as.function.params;
-            function->param_count = stmt->as.function.count; function->body = stmt->as.function.body; function->closure = env;
+            function->param_count = stmt->as.function.count; function->body = stmt->as.function.body; function->closure = env; function->dodef = stmt->as.function.dodef;
             Value value = { .kind = V_FUNCTION, .as.function = function };
             define_value(env, function->name, value); break;
         }
@@ -1480,7 +1492,21 @@ static bool run_source(const char *source, const char *path, Env *env) {
     tokenize(&parser, source);
     Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF) report_error(peek(&parser)->line, "unexpected trailing input");
-    if (!failed && diagnostic_count == diagnostics_before) execute_list(program, env);
+    if (!failed && diagnostic_count == diagnostics_before) {
+        execute_list(program, env);
+        if (!failed && source_depth == 1 && env->parent == NULL) {
+            Value *entry = find_value(env, "main");
+            if (entry && entry->kind == V_FUNCTION && entry->as.function->dodef) {
+                Function *function = entry->as.function;
+                if (function->param_count != 0) {
+                    report_error(1, "automatically invoked dodef main() must not declare parameters");
+                } else {
+                    Env *call_env = new_env(function->closure);
+                    (void)execute_list(function->body, call_env);
+                }
+            }
+        }
+    }
     active_path = old_path;
     --source_depth;
     return !failed && diagnostic_count == diagnostics_before;
