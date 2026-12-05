@@ -12,40 +12,40 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: theprojectcreatorof2amthoughts/Y_
-          ref: feature/y-module-abi
+          ref: main
           path: Y_
       - name: Build with Make
         run: make -j2
       - name: Runtime integration test
         run: |
-          ./ylang++ tests/runtime.ycpp | tee runtime-output.txt
+          ./ylang++ tests/runtime.ysrpp | tee runtime-output.txt
           grep -q "runtime-ok" runtime-output.txt
           grep -q "120" runtime-output.txt
           grep -q "36" runtime-output.txt
-          ./ylang++ --check tests/runtime.ycpp
+          ./ylang++ --check tests/runtime.ysrpp
           ./ylang++ --list-libs
           ./ylang++ --show-lib std/math.hlypp
       - name: Input directive test
-        run: printf 'input-ok\n' | ./ylang++ examples/input.ycpp | grep -q 'input-ok'
+        run: printf 'input-ok\n' | ./ylang++ examples/input.ysrpp | grep -q 'input-ok'
       - name: Build a Y_ module and load it from Y++
         run: |
           make -C Y_
-          ./Y_/gyy --module Y_/examples/interop_module.yc -o build/interop_module.ycm
-          ./ylang++ --y-module ./build/interop_module.ycm examples/interop_host.ycpp | tee y-module-output.txt
+          ./Y_/gyy --module Y_/examples/interop_module.ysrc -o build/interop_module.ysrm
+          ./ylang++ --y-module ./build/interop_module.ysrm examples/interop_host.ysrpp | tee y-module-output.txt
           grep -q "Hello from a separately compiled Y_ module" y-module-output.txt
           grep -q "Hello from the Y++ program" y-module-output.txt
       - name: Native compiler smoke test
         run: |
-          ./gy++ examples/hello.ycpp -o build/hello-native
+          ./gy++ examples/hello.ysrpp -o build/hello-native
           ./build/hello-native
-          ./gy++ examples/hello.ycpp -c -o build/hello-native.o
+          ./gy++ examples/hello.ysrpp -c -o build/hello-native.o
           test -f build/hello-native.o
           ./gy++ build/hello-native.o -o build/hello-object-linked
           ./build/hello-object-linked
-          ./ylang++ --check tests/y_import_program.ycpp
-          if ./ylang++ --check tests/y_import_without_enable.ycpp; then echo 'Y import unexpectedly allowed without enablement'; exit 1; fi
-          ./ylang++ tests/y_import_program.ycpp | grep -q '81'
-          ./gy++ tests/y_import_program.ycpp -o build/y-import-native
+          ./ylang++ --check tests/y_import_program.ysrpp
+          if ./ylang++ --check tests/y_import_without_enable.ysrpp; then echo 'Y import unexpectedly allowed without enablement'; exit 1; fi
+          ./ylang++ tests/y_import_program.ysrpp | grep -q '81'
+          ./gy++ tests/y_import_program.ysrpp -o build/y-import-native
           ./build/y-import-native | grep -q '81'
   cmake-build:
     runs-on: ubuntu-latest
@@ -56,4 +56,4 @@ jobs:
       - name: Build
         run: cmake --build build-cmake --parallel 2
       - name: Runtime smoke test
-        run: ./build-cmake/ylang++ examples/hello.ycpp
+        run: ./build-cmake/ylang++ examples/hello.ysrpp
