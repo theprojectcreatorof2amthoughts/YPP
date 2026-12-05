@@ -69,4 +69,13 @@ test-native: gy++
 	@./gy++ $(BUILD_DIR)/helper.ysro $(BUILD_DIR)/main.ysro -o $(BUILD_DIR)/native-multi
 	@$(BUILD_DIR)/native-multi | grep -q '^42$$'
 
-.PHONY: test-native
+test-diagnostics: gy++
+	@sh tests/test_multi_error.sh
+
+test-ypp-identity: ylang++
+	@sh tests/test_ypp_identity.sh
+
+test-classes: ylang++
+	@sh tests/test_classes.sh
+
+.PHONY: test-native test-diagnostics test-ypp-identity test-classes
