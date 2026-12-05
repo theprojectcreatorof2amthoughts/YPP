@@ -7,40 +7,40 @@ Y++ is the C++-inspired member of the Y language family. It shares selected Y_ v
 ~~~text
 !#entryuse <inout>
 
-define main() {
-    yout || "Hello, world!" || finl;
-    stat 0;
-}
+yout || "Hello, world!" || finl
+stat 0
 ~~~
 
+Y++ source currently executes top-level statements in order; it does not yet require a `main` function.
+
 - `!#entryuse <inout>` activates the standard input/output entry package.
-- `yout || expression || finl;` writes a value followed by a newline.
-- `yout || expression ||;` writes without adding a newline.
-- `stat expression;` sets the process exit status. It must be an integer from 0 through 255.
-- `yin()` is not yet part of the language; use `input()` or `!#inptype("prompt")` for input.
+- `yout || expression || finl` writes a value followed by a newline.
+- `yout || expression ||` writes without adding a newline.
+- `stat expression` sets the process exit status. It must be an integer from 0 through 255.
+- Use `input()` or `!#inptype("prompt")` for input.
 
 ## Statements
 
 ~~~text
-stash variable = expression;
-define function_name(parameter, ...) {
+stash variable = expression
+define function_name(parameter, ...)
     statements
-}
-when (condition) {
+done
+when condition doit
     statements
-} else {
+else
     statements
-}
-repeatwhile (condition) {
+done
+repeatwhile condition execute
     statements
-}
-give [expression];
-escape;
-writescrn >^ expression;
-errstate <^ expression;
-memdesig !$buffer, size;
-memwrite(!$buffer, index, byte);
-stash value = memread(!$buffer, index);
+done
+give [expression]
+escape
+writescrn >^ expression
+errstate <^ expression
+memdesig !$buffer, size
+memwrite(!$buffer, index, byte)
+stash value = memread(!$buffer, index)
 ~~~
 
 Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop.
