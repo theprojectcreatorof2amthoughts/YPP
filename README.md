@@ -13,7 +13,7 @@ YLANG++ (YXX) is a hybrid C/C++ programming language project: it carries Y_'s in
 |---|---|
 | .ysrpp | Y++ source program |
 | .ysrc | Imported Y_ source module (when `!#yenable` is enabled) |
-| .ysrm | Compiled Y_ runtime module |
+| .ysrm | Compiled Y_ runtime module |\n| .ysro | Relocatable Y++ source-unit object |
 | .hlypp | Header Library YXX |
 | .yaq | External Adequit helper (same executable-helper role as Y_) |
 
@@ -39,7 +39,7 @@ gy++ examples/hello.ysrpp -o hello-native
 ./hello-native
 ~~~
 
-The `gy++` driver uses `clang++` by default (override with `LLVM_CLANGXX` or `--clang++ PATH`). Before invoking Clang++, it syntax-checks the entry .ysrpp file and recursively checks every imported external or embedded .hlypp library. A syntax error in a library therefore stops compilation and reports the library filename and line. It then embeds the selected .ysrpp entry source in a native executable and links the YXX C runtime and embedded .hlypp libraries. External imports still resolve from their runtime paths.
+The `gy++` driver uses `clang++` by default (override with `LLVM_CLANGXX` or `--clang++ PATH`). Before compiling a `.ysrpp` file, it syntax-checks the source and recursively checks imported external or embedded `.hlypp` libraries. A syntax error in an imported library stops compilation. Direct compilation embeds the selected source in a native executable and links the Y++ runtime. With `-c`, the driver emits a native relocatable `.ysro` object containing one Y++ source unit. The linker accepts multiple `.ysro` files, combines their source units in the supplied order, and links the Y++ runtime once. These are relocatable native object files, not shared libraries; use the same object path spelling at compile and link time so the generated unit symbols match.
 
 CMake:
 
