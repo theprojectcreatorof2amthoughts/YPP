@@ -1,17 +1,19 @@
 !#entryuse <inout>
 !#inclib %std/math.hlypp%
 
-stash score = 100
+dodef main() {
+    stash score = 100;
 
-define greet(name) {
-    yout || "Hello, " .. name || finl;
+    define greet(name) {
+        ytd::yout || "Hello, " .. name || finl;
+    }
+
+    when score >= 50 doit
+        greet("Y++");
+        ytd::yout || square(9) || finl;
+    else
+        ytd::yout || "Keep learning" || finl;
+    done
+
+    stat 0;
 }
-
-when score >= 50 doit
-    greet("Y++");
-    yout || square(9) || finl;
-else
-    yout || "Keep learning" || finl;
-done
-
-stat 0;
