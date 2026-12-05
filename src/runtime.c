@@ -1361,7 +1361,7 @@ int ypp_runtime_main(int argc, char **argv) {
     Env *globals = new_env(NULL);
     program_status = 0;
     inout_enabled = false;
-    if (argc == 2 && strcmp(argv[1], "--version") == 0 {
+    if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("YPP %s\n", YPP_VERSION);
         return 0;
     }
