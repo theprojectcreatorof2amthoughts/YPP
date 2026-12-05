@@ -97,6 +97,8 @@ The Y_ interpreter core has been ported into YXX's C runtime and linked into a C
 - writescrn >^ and errstate <^.
 - Custom variables using !$name and braced custom names.
 - Stream input with `yin || variable ||` and optional prompts with `yin || "prompt" || variable ||`.
+- Stream input with `yin || variable ||` and optional prompts with `yin || "prompt" || variable ||`.
+- Input capture with `lineread(yin || variable;)`, which stores the input in the named variable for later use by `yout`.
 - Embedded !#inclib %path.hlypp%, external !#libinc "path.hlypp", and external !#adeq "path.yaq" imports.
 - Checked byte buffers using memdesig, memread, and memwrite (up to 16 MiB).
 - Y_'s math, geometry, numeric conversion, predicates, aggregation, and string built-ins.
