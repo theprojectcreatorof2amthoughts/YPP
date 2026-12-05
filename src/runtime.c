@@ -22,7 +22,7 @@ typedef enum {
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
-typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, class_depth; } Parser;
+typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, class_depth; bool legacy_source; } Parser;
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 typedef struct Function Function;
@@ -552,7 +552,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             bool is_dodef = strcmp(previous(p)->text, "dodef") == 0;
             if (is_dodef && (p->block_depth != 1 || p->class_depth != 0))
                 report_error(start.line, "dodef declarations are only allowed at the program's top level");
-            if (!is_dodef && p->dodef_depth == 0 && p->class_depth == 0)
+            if (!is_dodef && p->dodef_depth == 0 && p->class_depth == 0 && !p->legacy_source)
                 report_error(start.line, "define is only allowed inside a dodef function or class body");
             Token name = *peek(p);
             if (!expect(p, T_NAME, "expected a procedure name")) {
@@ -1487,7 +1487,7 @@ static bool run_source(const char *source, const char *path, Env *env) {
     }
     ++source_depth;
     const char *old_path = active_path; active_path = path;
-    Parser parser = { .path = path };
+    Parser parser = { .path = path, .legacy_source = path && strlen(path) >= 5 && strcmp(path + strlen(path) - 5, ".ysrc") == 0 };
     tokenize(&parser, source);
     Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF) report_error(peek(&parser)->line, "unexpected trailing input");
