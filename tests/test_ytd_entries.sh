@@ -28,3 +28,16 @@ set -e
 test "$status" -eq 1
 grep -q '^failure$' "$tmp/status-err.txt"
 echo "Y++ ytd entries (filsv, inout, err, explicit status): ok"
+
+# lineread is a standalone capture construct; only the nested input stream is ytd::-qualified.
+cat >"$tmp/lineread.ysrpp" <<'EOF'
+!#entryuse <inout>
+define main() {
+    lineread(ytd::yin || "What is your name?: " || name;);
+    ytd::yout || "Hello, " || name || finl;
+    stat 0;
+}
+main();
+EOF
+printf 'Ada\n' | "$root/ylang++" "$tmp/lineread.ysrpp" >"$tmp/lineread-out.txt"
+grep -q '^What is your name?: Hello, Ada$' "$tmp/lineread-out.txt"
