@@ -14,7 +14,7 @@ YLANG++ (YXX) is a hybrid C/C++ programming language project: it carries Y_'s in
 | .ysrpp | Y++ source program |
 | .ysrc | Imported Y_ source module (when `!#yenable` is enabled) |
 | .ysrm | Compiled Y_ runtime module |
-| .ysro | Relocatable Y++ source-unit object |
+| .ysro | Native relocatable Y++ object file (machine code) |
 | .hlypp | Header Library YXX |
 | .yaq | External Adequit helper (same executable-helper role as Y_) |
 
