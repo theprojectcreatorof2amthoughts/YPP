@@ -49,13 +49,11 @@ static char *default_output(const char *path) {
 static char *codegen_path_for(const char *argv0) {
     const char *slash = strrchr(argv0, '/');
 #ifdef _WIN32
-    const char *backslash = strrchr(argv0, '\\\\');
+    const char *backslash = strrchr(argv0, '\\');
     if (!slash || (backslash && backslash > slash)) slash = backslash;
     const char *name = "gypp_codegen.exe";
-    const char separator = slash == NULL ? '\\\\' : *slash;
 #else
     const char *name = "gypp_codegen";
-    const char separator = '/';
 #endif
     if (!slash) return dupstr(GYPP_CODEGEN_PATH);
     size_t directory_length = (size_t)(slash - argv0 + 1);
@@ -64,7 +62,6 @@ static char *codegen_path_for(const char *argv0) {
     if (!result) return NULL;
     memcpy(result, argv0, directory_length);
     strcpy(result + directory_length, name);
-    (void)separator;
     return result;
 }
 static int run(char *const argv[]) {
