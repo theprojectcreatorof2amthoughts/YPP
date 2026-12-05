@@ -57,7 +57,7 @@ gypp_codegen: tools/gypp_codegen.cpp src/lexer.cpp include/ypp/lexer.hpp include
 	$(CXX) $(CXXFLAGS) -Iinclude -o '$@' tools/gypp_codegen.cpp src/lexer.cpp
 
 gy++: tools/gypp.c gypp_codegen
-	$(CC) $(CFLAGS) -DGYPP_CODEGEN_PATH='"$(CURDIR)/gypp_codegen"' -o '$@' tools/gypp.c
+	$(CC) $(CFLAGS) -o '$@' tools/gypp.c
 
 test-native: gy++
 	@mkdir -p $(BUILD_DIR)
