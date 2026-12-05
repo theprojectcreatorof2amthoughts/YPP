@@ -62,22 +62,7 @@ jobs:
           ./gy++ tests/objects/helper.ysrpp -c -o build/helper.ysro
           ./gy++ tests/objects/main.ysrpp -c -o build/main.ysro
           ./gy++ build/helper.ysro build/main.ysro -o build/multi-object-linked
-          ./build/multi-object-linked | grep -q '^42 tests/y_import_program.ysrpp
-          if ./ylang++ --check tests/y_import_without_enable.ysrpp; then echo 'Y import unexpectedly allowed without enablement'; exit 1; fi
-          ./ylang++ tests/y_import_program.ysrpp | grep -q '81'
-          ./gy++ tests/y_import_program.ysrpp -o build/y-import-native
-          ./build/y-import-native | grep -q '81'
-  cmake-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build-cmake
-      - name: Build
-        run: cmake --build build-cmake --parallel 2
-      - name: Runtime smoke test
-        run: ./build-cmake/ylang++ examples/hello.ysrpp
-
+          ./build/multi-object-linked | grep -q '^42$'
           ./ylang++ --check tests/y_import_program.ysrpp
           if ./ylang++ --check tests/y_import_without_enable.ysrpp; then echo 'Y import unexpectedly allowed without enablement'; exit 1; fi
           ./ylang++ tests/y_import_program.ysrpp | grep -q '81'
