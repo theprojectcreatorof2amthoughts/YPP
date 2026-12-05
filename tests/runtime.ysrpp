@@ -1,44 +1,47 @@
-## Integration coverage: execution, functions, control flow, built-ins, memory, imports and C++ host calls.
+## Integration coverage: dodef entry, local define, imports, control flow and runtime features.
 !#entryuse <inout>
 !#inclib %std/math.hlypp%
 !#libinc "std/strings.hlypp"
 !#adeq "examples/quicktools.yaq"
 
-stash base = 7;
-stash total = cpp_add(base, 5);
-when total == 12 doit
-    yout || "runtime-ok" || finl;
-else
-    errstate <^ "runtime-failed";
-done
-
-define factorial(n) {
-    when n <= 1 doit
-        give 1;
+dodef main() {
+    stash base = 7;
+    stash total = cpp_add(base, 5);
+    when total == 12 doit
+        ytd::yout || "runtime-ok" || finl;
+    else
+        ytd::yerr || "runtime-failed" || finl;
+        stat 1;
     done
-    give n * factorial(n - 1);
+
+    define factorial(n) {
+        when n <= 1 doit
+            give 1;
+        done
+        give n * factorial(n - 1);
+    }
+
+    ytd::yout || factorial(5) || finl;
+    ytd::yout || square(9) || finl;
+    ytd::yout || joined("Y", "PP") || finl;
+    ytd::yout || quick_square(6) || finl;
+
+    stash counter = 3;
+    repeatwhile counter > 0 execute
+        ytd::yout || counter || finl;
+        counter = counter - 1;
+    done
+
+    memdesig !$buffer, 4;
+    memwrite(!$buffer, 0, 65);
+    ytd::yout || memread(!$buffer, 0) || finl;
+    ytd::yout || upper("ypp") || finl;
+    ytd::yout || sqrt(81) || finl;
+    ytd::yout || sum(1, 2, 3, 4) || finl;
+    ytd::yout || substring("YPP runtime", 4, 7) || finl;
+
+    stash custom = 0;
+    !$scratch = 11;
+    ytd::yout || !$scratch || finl;
+    stat 0;
 }
-
-yout || factorial(5) || finl;
-yout || square(9) || finl;
-yout || joined("Y", "PP") || finl;
-yout || quick_square(6) || finl;
-
-stash counter = 3;
-repeatwhile counter > 0 execute
-    yout || counter || finl;
-    counter = counter - 1;
-done
-
-memdesig !$buffer, 4;
-memwrite(!$buffer, 0, 65);
-yout || memread(!$buffer, 0) || finl;
-yout || upper("ypp") || finl;
-yout || sqrt(81) || finl;
-yout || sum(1, 2, 3, 4) || finl;
-yout || substring("YPP runtime", 4, 7) || finl;
-
-stash custom = 0;
-!$scratch = 11;
-yout || !$scratch || finl;
-stat 0;

@@ -1,4 +1,4 @@
 ## YPP string helper library.
-define joined(left, right)
+dodef joined(left, right)
     give left .. right
 done

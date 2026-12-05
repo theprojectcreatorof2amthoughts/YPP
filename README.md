@@ -17,7 +17,7 @@ YLANG++ (YXX) is a hybrid C/C++ programming language project: it carries Y_'s in
 | .hlypp | Header Library YXX |
 | .yaq | External Adequit helper (same executable-helper role as Y_) |
 
-YXX is separate from Y_. It preserves stash, define, give, when, doit, else, done, repeatwhile, execute, escape, writescrn >^, errstate <^, both, either, invert, !$name, and the !# directives.
+YXX is separate from Y_. It preserves stash, dodef, local define, give, when, doit, else, done, repeatwhile, execute, escape, writescrn >^, errstate <^, both, either, invert, !$name, and the !# directives.
 
 ## Build
 
@@ -58,11 +58,13 @@ Y++ adds its own stream-oriented I/O and process-status syntax rather than copyi
 ~~~text
 !#entryuse <inout>
 
-yout || "Hello, world!" || finl
-stat 0
+dodef main() {
+    ytd::yout || "Hello, world!" || finl;
+    stat 0;
+}
 ~~~
 
-`!#entryuse <inout>` activates the I/O entry package, `yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, `yin` reads input with an optional prompt, and `stat` sets an integer process exit status from 0 to 255. Existing Y-family control-flow, functions, memory, and standard-library capabilities remain available. See [the grammar guide](docs/GRAMMAR.md).
+`!#entryuse <inout>` activates the I/O entry package, `ytd::yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, `ytd::yin` reads input with an optional prompt, and `stat` sets an integer process exit status from 0 to 255. Top-level functions are declared with `dodef`; a top-level `dodef main()` is automatically invoked after imports and top-level initialization. `define` remains for local helpers inside a `dodef` function and for class methods. See [the grammar guide](docs/GRAMMAR.md).
 
 Y++ also exposes embedded standard libraries through `!#entryuse`: `core`, `math`, `mathx`, `string`, `strings`, `stringx`, `convert` (or `conversion`), `logic`, `geometry`, `geometry3d`, `physics`, `statistics`, `testing`, and `validation`. These load the matching embedded `.hlypp` helpers into the current program environment. `string` loads both string helper libraries. See [the entry package example](examples/entryuse.ysrpp).
 
@@ -94,7 +96,7 @@ Use `class Child extends Parent` for single inheritance. The inherited class bod
 
 The Y_ interpreter core has been ported into YXX's C runtime and linked into a C++20 executable. It provides:
 - Values: void, number, string, boolean, function, and memory.
-- Nested environments, lexical closures, user-defined functions, recursion, and give.
+- Nested environments, lexical closures, top-level `dodef` functions, function-local `define` helpers, recursion, and give.
 - when / doit / else / done, repeatwhile / execute / done, and escape.
 - writescrn >^ and errstate <^.
 - Custom variables using !$name and braced custom names.
@@ -160,7 +162,7 @@ This is a host-function ABI bridge, not a general C++ header parser or automatic
 
 ## Examples and tests
 
-- examples/hello.ysrpp demonstrates functions, conditionals, output, and an embedded library.
+- examples/hello.ysrpp demonstrates automatic `dodef main()`, a local `define` helper, conditionals, output, and an embedded library.
 - tests/runtime.ysrpp exercises runtime evaluation, recursion, loops, strings, memory, imports, and the C++ host bridge.
 - .github/workflows/build.yml builds with both Make and CMake and runs smoke tests.
 

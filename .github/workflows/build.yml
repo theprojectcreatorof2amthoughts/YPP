@@ -23,6 +23,10 @@ jobs:
           grep -q "120" runtime-output.txt
           grep -q "36" runtime-output.txt
           ./ylang++ --check tests/runtime.ysrpp
+          if ./ylang++ --check tests/invalid_top_level_define.ysrpp; then
+            echo 'top-level define unexpectedly accepted'
+            exit 1
+          fi
           ./ylang++ --list-libs
           ./ylang++ --show-lib std/math.hlypp
       - name: Y++ identity syntax test
