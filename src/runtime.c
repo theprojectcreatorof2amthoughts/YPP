@@ -251,10 +251,10 @@ static void tokenize(Parser *parser, const char *source) {
             }
             if (directive_length == 7 && strncmp(start, "yimport", 7) == 0) {
                 while (*cursor == ' ' || *cursor == '\t') ++cursor;
-                if (*cursor != '\"') { report_error(line, "expected a quoted .yc path after !#yimport"); while (*cursor && *cursor != '\n') ++cursor; continue; }
+                if (*cursor != '\"') { report_error(line, "expected a quoted .ysrc path after !#yimport"); while (*cursor && *cursor != '\n') ++cursor; continue; }
                 ++cursor; const char *path_start = cursor;
                 while (*cursor && *cursor != '\"' && *cursor != '\n') ++cursor;
-                if (*cursor != '\"' || cursor == path_start) { report_error(line, "expected a non-empty .yc path after !#yimport"); while (*cursor && *cursor != '\n') ++cursor; continue; }
+                if (*cursor != '\"' || cursor == path_start) { report_error(line, "expected a non-empty .ysrc path after !#yimport"); while (*cursor && *cursor != '\n') ++cursor; continue; }
                 token.kind = T_YIMPORT; token.text = copy_range(path_start, (size_t)(cursor - path_start)); ++cursor; add_token(parser, token); continue;
             }
             if (directive_length == 6 && strncmp(start, "libinc", 6) == 0) {
@@ -1115,7 +1115,7 @@ static Result execute(Stmt *stmt, Env *env) {
             const char *path = stmt->as.directive_path;
             size_t path_length = strlen(path);
             if (!y_import_enabled) { report_error(stmt->line, "!#yimport requires !#yenable = 1 first"); break; }
-            if (path_length <= 3 || strcmp(path + path_length - 3, ".yc") != 0) { report_error(stmt->line, "!#yimport must name a .yc Y_ source file"); break; }
+            if (path_length <= 5 || strcmp(path + path_length - 5, ".ysrc") != 0) { report_error(stmt->line, "!#yimport must name a .ysrc Y_ source file"); break; }
             char *module_source = read_entire_file(path, NULL);
             if (module_source) { run_source(module_source, path, env); free(module_source); } else failed = true;
             break;
@@ -1221,7 +1221,7 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled)
             const char *path = stmt->as.directive_path;
             size_t length = strlen(path);
             if (!*y_enabled) { report_error(stmt->line, "!#yimport requires !#yenable = 1 first"); return false; }
-            if (length <= 3 || strcmp(path + length - 3, ".yc") != 0) { report_error(stmt->line, "!#yimport must name a .yc Y_ source file"); return false; }
+            if (length <= 5 || strcmp(path + length - 5, ".ysrc") != 0) { report_error(stmt->line, "!#yimport must name a .ysrc Y_ source file"); return false; }
             char *module_source = read_entire_file(path, NULL);
             if (!module_source) { failed = true; return false; }
             bool okay = check_source_recursive(module_source, path, depth + 1);
@@ -1302,8 +1302,8 @@ int ypp_runtime_check_file(const char *path) {
     active_path = path ? path : "<input>";
     if (!path) { report_error(1, "missing source path"); return 2; }
     size_t length = strlen(path);
-    if (length <= 5 || strcmp(path + length - 5, ".ycpp") != 0) {
-        report_error(1, "YPP source files must use the .ycpp extension");
+    if (length <= 6 || strcmp(path + length - 6, ".ysrpp") != 0) {
+        report_error(1, "YPP source files must use the .ysrpp extension");
         return 2;
     }
     char *source = read_entire_file(path, NULL);
@@ -1319,7 +1319,7 @@ int ypp_runtime_main(int argc, char **argv) {
         printf("YPP %s\n", YPP_VERSION);
         return 0;
     }
-    if (argc > 2) { fprintf(stderr, "usage: %s [--version | script.ycpp]\n", argv[0]); return 2; }
+    if (argc > 2) { fprintf(stderr, "usage: %s [--version | script.ysrpp]\n", argv[0]); return 2; }
     if (argc == 2) {
         char *source = read_entire_file(argv[1], NULL);
         if (!source) return 1;
