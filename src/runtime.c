@@ -1226,6 +1226,46 @@ static Value evaluate(Expr *expr, Env *env) {
     return nil_value();
 }
 
+static bool load_entry_package(const char *name, Env *env, int line) {
+    if (strcmp(name, "inout") == 0) {
+        inout_enabled = true;
+        return true;
+    }
+
+    const char *libraries[2] = { NULL, NULL };
+    size_t count = 0;
+    if (strcmp(name, "core") == 0) libraries[count++] = "core";
+    else if (strcmp(name, "math") == 0) libraries[count++] = "math";
+    else if (strcmp(name, "mathx") == 0) libraries[count++] = "mathx";
+    else if (strcmp(name, "string") == 0) {
+        libraries[count++] = "strings";
+        libraries[count++] = "stringx";
+    } else if (strcmp(name, "strings") == 0) libraries[count++] = "strings";
+    else if (strcmp(name, "stringx") == 0) libraries[count++] = "stringx";
+    else if (strcmp(name, "convert") == 0 || strcmp(name, "conversion") == 0) libraries[count++] = "convert";
+    else if (strcmp(name, "logic") == 0) libraries[count++] = "logic";
+    else if (strcmp(name, "geometry") == 0) libraries[count++] = "geometry";
+    else if (strcmp(name, "geometry3d") == 0) libraries[count++] = "geometry3d";
+    else if (strcmp(name, "physics") == 0) libraries[count++] = "physics";
+    else if (strcmp(name, "statistics") == 0) libraries[count++] = "statistics";
+    else if (strcmp(name, "testing") == 0) libraries[count++] = "testing";
+    else if (strcmp(name, "validation") == 0) libraries[count++] = "validation";
+    else {
+        report_error(line, "unknown entry package");
+        return false;
+    }
+
+    for (size_t i = 0; i < count && !failed; ++i) {
+        const char *source = y_embedded_library(libraries[i]);
+        if (!source) {
+            report_error(line, "entry package library is missing from this build");
+            return false;
+        }
+        run_source(source, libraries[i], env);
+    }
+    return !failed;
+}
+
 static Result execute(Stmt *stmt, Env *env) {
     if (failed) return (Result){0};
     switch (stmt->kind) {
@@ -1265,8 +1305,7 @@ static Result execute(Stmt *stmt, Env *env) {
             break;
         }
         case S_ENTRYUSE:
-            if (strcmp(stmt->as.directive_path, "inout") == 0) inout_enabled = true;
-            else report_error(stmt->line, "unknown entry package");
+            (void)load_entry_package(stmt->as.directive_path, env, stmt->line);
             break;
         case S_STATUS: {
             Value status = evaluate(stmt->as.expression, env);
