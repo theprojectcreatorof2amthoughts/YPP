@@ -74,10 +74,10 @@ Example:
 
 ~~~sh
 # In the Y_ repository
-gyy --module examples/library.yc -o library.ycm
+gyy --module examples/interop_module.yc -o interop_module.ycm
 
 # In the YPP repository
-./ylang++ --y-module ./library.ycm examples/hello.ycpp
+./ylang++ --y-module ./interop_module.ycm examples/interop_host.ycpp
 ~~~
 
 The `.ycm` file is a platform-native shared library, so build it for the same operating system and architecture as the Y++ host. On Linux it is loaded with the platform dynamic loader; on Windows it is loaded as a DLL.
