@@ -58,10 +58,8 @@ Y++ adds its own stream-oriented I/O and process-status syntax rather than copyi
 ~~~text
 !#entryuse <inout>
 
-define main() {
-    yout || "Hello, world!" || finl;
-    stat 0;
-}
+yout || "Hello, world!" || finl
+stat 0
 ~~~
 
 `!#entryuse <inout>` activates the I/O entry package, `yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, and `stat` sets an integer process exit status from 0 to 255. Existing Y-family control-flow, functions, memory, and standard-library capabilities remain available. See [the grammar guide](docs/GRAMMAR.md).
