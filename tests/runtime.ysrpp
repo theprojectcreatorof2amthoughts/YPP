@@ -1,5 +1,6 @@
 ## Integration coverage: dodef entry, local define, imports, control flow and runtime features.
 !#entryuse <inout>
+!#entryuse <err>
 !#inclib %std/math.hlypp%
 !#libinc "std/strings.hlypp"
 !#adeq "examples/quicktools.yaq"
