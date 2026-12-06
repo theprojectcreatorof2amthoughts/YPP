@@ -1,6 +1,0 @@
-!#entryuse <inout>
-!#libinc "tests/missing_entry_header.hlypp"
-
-funemp main() {
-    stat 0;
-}

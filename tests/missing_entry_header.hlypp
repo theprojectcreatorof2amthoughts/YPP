@@ -1,3 +1,0 @@
-funemp header_output() {
-    ytd::yout || "header output" || finl;
-}

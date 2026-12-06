@@ -61,6 +61,7 @@ typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_
 struct Stmt {
     StmtKind kind;
     int line;
+    int column;
     Stmt *next;
     union {
         struct { char *name; Expr *value; } variable;
@@ -809,7 +810,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else {
             report_error(peek(p)->line, "unexpected token at start of statement");
         }
-        if (stmt) { *tail = stmt; tail = &stmt->next; }
+        if (stmt) { stmt->column = start.column; *tail = stmt; tail = &stmt->next; }
         if (failed) {
             failed = false;
             if (last_error_line == start.line) {
@@ -1395,17 +1396,17 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_EXPR: (void)evaluate(stmt->as.expression, env); break;
         case S_OUTPUT: write_value(stdout, evaluate(stmt->as.expression, env)); fputc('\n', stdout); break;
         case S_STREAM_OUTPUT:
-            if (!inout_enabled) { report_error(stmt->line, "ytd::yout requires !#entryuse <inout>"); break; }
+            if (!inout_enabled) { report_error_at(stmt->line, stmt->column, "ytd::yout requires !#entryuse <inout>"); break; }
             for (size_t i = 0; i < stmt->as.stream_output.count; ++i) write_value(stdout, evaluate(stmt->as.stream_output.values[i], env));
             if (stmt->as.stream_output.newline) fputc('\n', stdout);
             break;
         case S_STREAM_ERROR:
-            if (!err_enabled) { report_error(stmt->line, "ytd::yerr requires !#entryuse <err>"); break; }
+            if (!err_enabled) { report_error_at(stmt->line, stmt->column, "ytd::yerr requires !#entryuse <err>"); break; }
             for (size_t i = 0; i < stmt->as.stream_output.count; ++i) write_value(stderr, evaluate(stmt->as.stream_output.values[i], env));
             if (stmt->as.stream_output.newline) fputc('\n', stderr);
             break;
         case S_FILE_SAVE: {
-            if (!filsv_enabled) { report_error(stmt->line, "ytd::filsv requires !#entryuse <filsv>"); break; }
+            if (!filsv_enabled) { report_error_at(stmt->line, stmt->column, "ytd::filsv requires !#entryuse <filsv>"); break; }
             FILE *file = fopen(stmt->as.file_save.path, "wb");
             if (!file) { char message[512]; snprintf(message, sizeof(message), "cannot create file '%s': %s", stmt->as.file_save.path, strerror(errno)); report_error(stmt->line, message); break; }
             if (stmt->as.file_save.has_contents) write_value(file, evaluate(stmt->as.file_save.contents, env));
@@ -1413,7 +1414,7 @@ static Result execute(Stmt *stmt, Env *env) {
             break;
         }
         case S_STREAM_INPUT: {
-            if (!inout_enabled) { report_error(stmt->line, "yin requires !#entryuse <inout>"); break; }
+            if (!inout_enabled) { report_error_at(stmt->line, stmt->column, "yin requires !#entryuse <inout>"); break; }
             if (stmt->as.stream_input.prompt) {
                 Value prompt = evaluate(stmt->as.stream_input.prompt, env);
                 if (prompt.kind != V_STRING) { report_error(stmt->line, "yin prompt must evaluate to a string"); break; }
