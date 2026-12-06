@@ -1636,7 +1636,9 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     }
     const char *old_path = active_path;
     active_path = path ? path : "<input>";
-    Parser parser = { .path = active_path, .legacy_source = path && strlen(path) >= 5 && strcmp(path + strlen(path) - 5, ".ysrc") == 0 };
+    size_t path_length = path ? strlen(path) : 0;
+    bool is_header_library = path && path_length >= 6 && strcmp(path + path_length - 6, ".hlypp") == 0;
+    Parser parser = { .path = active_path, .header_library = is_header_library };
     tokenize(&parser, source);
     Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF)
