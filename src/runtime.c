@@ -1608,10 +1608,42 @@ int ypp_runtime_run_source(const char *source, const char *path) {
     return failed ? 1 : program_status;
 }
 
-static bool check_source_recursive(const char *source, const char *path, unsigned depth);
+typedef struct {
+    bool inout;
+    bool err;
+    bool filsv;
+} EntryValidationState;
 
-static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled) {
+static bool check_source_recursive(const char *source, const char *path, unsigned depth, EntryValidationState *entries);
+
+static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled, EntryValidationState *entries) {
+    /* Entry declarations are program-wide: functions from imported headers may
+       only be called after the importing source has enabled their entries. */
+    for (Stmt *directive = stmt; directive; directive = directive->next) {
+        if (directive->kind != S_ENTRYUSE) continue;
+        const char *name = directive->as.directive_path;
+        if (strcmp(name, "inout") == 0) entries->inout = true;
+        else if (strcmp(name, "err") == 0) entries->err = true;
+        else if (strcmp(name, "filsv") == 0) entries->filsv = true;
+    }
+
     for (; stmt && !failed; stmt = stmt->next) {
+        if (stmt->kind == S_STREAM_OUTPUT && !entries->inout) {
+            report_error(stmt->line, "ytd::yout requires !#entryuse <inout>");
+            return false;
+        }
+        if (stmt->kind == S_STREAM_INPUT && !entries->inout) {
+            report_error(stmt->line, "yin requires !#entryuse <inout>");
+            return false;
+        }
+        if (stmt->kind == S_STREAM_ERROR && !entries->err) {
+            report_error(stmt->line, "ytd::yerr requires !#entryuse <err>");
+            return false;
+        }
+        if (stmt->kind == S_FILE_SAVE && !entries->filsv) {
+            report_error(stmt->line, "ytd::filsv requires !#entryuse <filsv>");
+            return false;
+        }
         if (stmt->kind == S_INCLUDE) {
             Expr *path_expr = stmt->as.expression;
             if (!path_expr || path_expr->kind != E_VALUE || path_expr->as.value.kind != V_STRING) {
@@ -1626,7 +1658,7 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled)
             }
             char *library_source = read_entire_file(path, NULL);
             if (!library_source) { failed = true; return false; }
-            bool okay = check_source_recursive(library_source, path, depth + 1);
+            bool okay = check_source_recursive(library_source, path, depth + 1, entries);
             free(library_source);
             if (!okay) return false;
         } else if (stmt->kind == S_YENABLE) {
@@ -1638,7 +1670,7 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled)
             if (length <= 5 || strcmp(path + length - 5, ".ysrc") != 0) { report_error(stmt->line, "!#yimport must name a .ysrc Y_ source file"); return false; }
             char *module_source = read_entire_file(path, NULL);
             if (!module_source) { failed = true; return false; }
-            bool okay = check_source_recursive(module_source, path, depth + 1);
+            bool okay = check_source_recursive(module_source, path, depth + 1, entries);
             free(module_source);
             if (!okay) return false;
         } else if (stmt->kind == S_ADEQUIT) {
@@ -1655,7 +1687,7 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled)
             }
             char *tool_source = read_entire_file(path, NULL);
             if (!tool_source) { failed = true; return false; }
-            bool okay = check_source_recursive(tool_source, path, depth + 1);
+            bool okay = check_source_recursive(tool_source, path, depth + 1, entries);
             free(tool_source);
             if (!okay) return false;
         } else if (stmt->kind == S_EMBEDDED_INCLUDE) {
@@ -1676,22 +1708,22 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled)
                 free(library_name);
                 return false;
             }
-            bool okay = check_source_recursive(library_source, library_name, depth + 1);
+            bool okay = check_source_recursive(library_source, library_name, depth + 1, entries);
             free(library_name);
             if (!okay) return false;
         }
         if ((stmt->kind == S_FUNCTION || stmt->kind == S_CLASS) &&
-            !check_statement_imports(stmt->kind == S_FUNCTION ? stmt->as.function.body : stmt->as.class_decl.body, depth, y_enabled)) return false;
+            !check_statement_imports(stmt->kind == S_FUNCTION ? stmt->as.function.body : stmt->as.class_decl.body, depth, y_enabled, entries)) return false;
         if (stmt->kind == S_IF &&
-            (!check_statement_imports(stmt->as.conditional.yes, depth, y_enabled) ||
-             !check_statement_imports(stmt->as.conditional.no, depth, y_enabled))) return false;
+            (!check_statement_imports(stmt->as.conditional.yes, depth, y_enabled, entries) ||
+             !check_statement_imports(stmt->as.conditional.no, depth, y_enabled, entries))) return false;
         if (stmt->kind == S_WHILE &&
-            !check_statement_imports(stmt->as.loop.body, depth, y_enabled)) return false;
+            !check_statement_imports(stmt->as.loop.body, depth, y_enabled, entries)) return false;
     }
     return !failed;
 }
 
-static bool check_source_recursive(const char *source, const char *path, unsigned depth) {
+static bool check_source_recursive(const char *source, const char *path, unsigned depth, EntryValidationState *entries) {
     unsigned diagnostics_before = diagnostic_count;
     if (depth >= 64) {
         report_error(1, "source import depth limit exceeded");
@@ -1710,7 +1742,7 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     if (!failed && peek(&parser)->kind != T_EOF)
         report_error(peek(&parser)->line, "unexpected trailing input");
     bool y_enabled = false;
-    bool okay = !failed && diagnostic_count == diagnostics_before && check_statement_imports(program, depth, &y_enabled);
+    bool okay = !failed && diagnostic_count == diagnostics_before && check_statement_imports(program, depth, &y_enabled, entries);
     active_path = old_path;
     active_source_text = old_source;
     return okay && diagnostic_count == diagnostics_before;
@@ -1728,7 +1760,8 @@ int ypp_runtime_check_file(const char *path) {
     }
     char *source = read_entire_file(path, NULL);
     if (!source) return 1;
-    bool okay = check_source_recursive(source, path, 0);
+    EntryValidationState entries = { false, false, false };
+    bool okay = check_source_recursive(source, path, 0, &entries);
     free(source);
     return (okay && diagnostic_count == 0 && !failed) ? 0 : 1;
 }
