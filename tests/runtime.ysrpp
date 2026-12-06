@@ -7,17 +7,17 @@
 dodef main() {
     stash base = 7;
     stash total = cpp_add(base, 5);
-    when total == 12 doit
+    when total == 12 {
         ytd::yout || "runtime-ok" || finl;
-    else
+    } else {
         ytd::yerr || "runtime-failed" || finl;
         stat 1;
-    done
+    }
 
     define factorial(n) {
-        when n <= 1 doit
+        when n <= 1 {
             give 1;
-        done
+        }
         give n * factorial(n - 1);
     }
 
@@ -27,10 +27,10 @@ dodef main() {
     ytd::yout || quick_square(6) || finl;
 
     stash counter = 3;
-    repeatwhile counter > 0 execute
+    repeatwhile counter > 0 {
         ytd::yout || counter || finl;
         counter = counter - 1;
-    done
+    }
 
     memdesig !$buffer, 4;
     memwrite(!$buffer, 0, 65);

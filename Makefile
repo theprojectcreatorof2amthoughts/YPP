@@ -10,7 +10,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-diagnostics test-ypp-identity FORCE
+.PHONY: all clean libraries help test-diagnostics test-ypp-identity test-funemp test-braces FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -81,10 +81,16 @@ test-diagnostics: gy++
 test-ypp-identity: ylang++
 	@sh tests/test_ypp_identity.sh
 
+test-funemp: ylang++ gy++
+	@sh tests/test_funemp.sh
+
+test-braces: ylang++ gy++
+	@sh tests/test_braces.sh
+
 test-classes: ylang++
 	@sh tests/test_classes.sh
 
 test-modern-headers: all
 	@sh tests/test_modern_headers.sh
 
-.PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers
+.PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers test-funemp test-braces

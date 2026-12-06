@@ -1,0 +1,3 @@
+dodef main()
+    stat 0
+done

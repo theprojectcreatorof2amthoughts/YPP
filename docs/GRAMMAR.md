@@ -39,14 +39,15 @@ dodef function_name(parameter, ...) {
     }
     statements;
 }
-when condition doit
-    statements
-else
-    statements
-done
-repeatwhile condition execute
-    statements
-done
+when condition {
+    statements;
+} else {
+    statements;
+}
+repeatwhile condition {
+    statements;
+}
+funemp function_name(parameter, ...) { ... }
 give [expression]
 escape
 writescrn >^ expression
@@ -56,7 +57,7 @@ memwrite(!$buffer, index, byte)
 stash value = memread(!$buffer, index)
 ~~~
 
-Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop. Top-level functions use `dodef`. A `define` helper may only be declared inside a `dodef` function and is local to that function invocation. Class methods and constructors retain `define` inside class bodies.
+Every function, conditional, loop, and class body in modern Y++ source files (including `.ysrpp`, `.hlypp`, and `.yaq`) must use `{` and `}`; brace-free `doit`/`execute`/`done` blocks are syntax errors. The older block form is retained only when loading legacy `.ysrc` modules. Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop. Top-level value-returning functions use `dodef`; no-value functions use `funemp`, which behaves like C++ `void`. `funemp` functions may use `give;` to exit early, but `give expression;` is rejected. A `define` helper may only be declared inside a `dodef` or `funemp` function and is local to that function invocation. Class methods and constructors retain `define` inside class bodies. A `.hlypp` header library may also declare `define` helpers at file scope.
 
 ## Classes and objects
 
@@ -98,7 +99,7 @@ Class bodies initialize parent-to-child. Fields and methods currently share the 
 
 ## Values and operators
 
-Values are void, numbers, strings, yes, no, functions, and memory buffers. void and no are falsey; other values are truthy.
+Runtime values include an internal empty value, numbers, strings, yes, no, functions, and memory buffers. Empty values and no are falsey; other values are truthy.
 
 Operators include +, -, *, /, %, **, //, .., ==, ~=, <, <=, >, >=, both, either, and unary invert. + concatenates two strings; .. is the explicit string concatenation operator. both and either short-circuit and return operand values. The `||` token is reserved for Y++ stream output and is not the logical OR operator.
 
