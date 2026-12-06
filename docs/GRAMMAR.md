@@ -140,8 +140,9 @@ Every entry-provided operation is qualified with \`ytd::\`.
 - \`!#entryuse <inout>\`: enables \`ytd::yout\`, \`ytd::yin\`, and \`ytd::lineread\`.
 - \`!#entryuse <filsv>\`: enables \`ytd::filsv || filename;\` to create an empty file. Use \`ytd::filsv || filename || contents;\` to write a variable or expression.
 - \`!#entryuse <err>\`: enables \`ytd::yerr || message;\` to write to standard error.
+- \`!#entryuse <timeo>\`: enables \`ytd::timeo || seconds;\` to pause execution for a numeric duration in seconds (0 through 86400), including inside functions.
 
-Error output does not implicitly set the process exit status. Use \`stat 1;\` explicitly to return failure; \`stat 0;\` returns success.
+The \`timeo\` duration may be fractional; negative, non-numeric, infinite, and greater-than-86400-second values are rejected. Error output does not implicitly set the process exit status. Use \`stat 1;\` explicitly to return failure; \`stat 0;\` returns success.
 
 
 ## Modern standard-library headers

@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L
 #include <ctype.h>
 #include <errno.h>
 #include <math.h>
@@ -8,8 +9,10 @@
 #include <string.h>
 #ifdef _WIN32
 #include <io.h>
+#include <windows.h>
 #else
 #include <unistd.h>
+#include <time.h>
 #endif
 #include "file_io.h"
 #include "memory.h"
@@ -63,7 +66,7 @@ struct Expr {
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_ERROR, S_STREAM_INPUT, S_FILE_SAVE, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_ERROR, S_STREAM_INPUT, S_FILE_SAVE, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN, S_TIMEO } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -95,6 +98,7 @@ static bool y_import_enabled;
 static bool inout_enabled;
 static bool err_enabled;
 static bool filsv_enabled;
+static bool timeo_enabled;
 static int program_status;
 static const char *active_path = "<input>";
 static const char *active_source_text;
@@ -738,6 +742,11 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 stmt->as.file_save.has_contents = true;
                 stmt->as.file_save.contents = parse_expression(p, 1);
             }
+        } else if (peek(p)->kind == T_YTD_OP && strcmp(peek(p)->text, "timeo") == 0) {
+            ++p->at;
+            stmt = new_stmt(S_TIMEO, start.line);
+            expect(p, T_STREAM, "expected || after ytd::timeo");
+            stmt->as.expression = parse_expression(p, 1);
         } else if (match_keyword(p, "lineread")) {
             stmt = new_stmt(S_STREAM_INPUT, start.line);
             expect(p, T_LPAREN, "expected '(' after lineread");
@@ -1369,6 +1378,7 @@ static bool load_entry_package(const char *name, Env *env, int line) {
     if (strcmp(name, "inout") == 0) { inout_enabled = true; return true; }
     if (strcmp(name, "err") == 0) { err_enabled = true; return true; }
     if (strcmp(name, "filsv") == 0) { filsv_enabled = true; return true; }
+    if (strcmp(name, "timeo") == 0) { timeo_enabled = true; return true; }
 
     const char *libraries[2] = { NULL, NULL };
     size_t count = 0;
@@ -1433,6 +1443,29 @@ static Result execute(Stmt *stmt, Env *env) {
             for (size_t i = 0; i < stmt->as.stream_output.count; ++i) write_value(stderr, evaluate(stmt->as.stream_output.values[i], env));
             if (stmt->as.stream_output.newline) fputc('\n', stderr);
             break;
+        case S_TIMEO: {
+            if (!timeo_enabled) { report_error_at(stmt->line, stmt->column, "ytd::timeo requires !#entryuse <timeo>"); break; }
+            Value duration_value = evaluate(stmt->as.expression, env);
+            double seconds;
+            if (!number_value(duration_value, &seconds, stmt->line)) break;
+            if (!isfinite(seconds) || seconds < 0.0 || seconds > 86400.0) {
+                report_error(stmt->line, "ytd::timeo expects a duration from 0 to 86400 seconds");
+                break;
+            }
+#ifdef _WIN32
+            if (seconds > 0.0) Sleep((DWORD)ceil(seconds * 1000.0));
+#else
+            if (seconds > 0.0) {
+                double whole_seconds = floor(seconds);
+                struct timespec remaining = {
+                    .tv_sec = (time_t)whole_seconds,
+                    .tv_nsec = (long)((seconds - whole_seconds) * 1000000000.0)
+                };
+                while (nanosleep(&remaining, &remaining) != 0 && errno == EINTR) { }
+            }
+#endif
+            break;
+        }
         case S_FILE_SAVE: {
             if (!filsv_enabled) { report_error_at(stmt->line, stmt->column, "ytd::filsv requires !#entryuse <filsv>"); break; }
             FILE *file = fopen(stmt->as.file_save.path, "wb");
@@ -1630,6 +1663,7 @@ int ypp_runtime_run_source(const char *source, const char *path) {
     inout_enabled = false;
     err_enabled = false;
     filsv_enabled = false;
+    timeo_enabled = false;
     program_status = 0;
     if (!source) { report_error(1, "missing embedded source"); return 2; }
     Env *globals = new_env(NULL);
@@ -1641,6 +1675,7 @@ typedef struct {
     bool inout;
     bool err;
     bool filsv;
+    bool timeo;
 } EntryValidationState;
 
 typedef struct {
@@ -1804,6 +1839,7 @@ static bool semantic_check_statements(Stmt *stmt, const SemanticNames *parent, b
             case S_OUTPUT:
             case S_ERROR_OUTPUT:
             case S_STATUS:
+            case S_TIMEO:
                 if (!semantic_check_expr(stmt->as.expression, &locals)) goto invalid;
                 break;
             case S_RETURN:
@@ -1855,6 +1891,7 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled,
         if (strcmp(name, "inout") == 0) entries->inout = true;
         else if (strcmp(name, "err") == 0) entries->err = true;
         else if (strcmp(name, "filsv") == 0) entries->filsv = true;
+        else if (strcmp(name, "timeo") == 0) entries->timeo = true;
     }
 
     for (; stmt && !failed; stmt = stmt->next) {
@@ -1872,6 +1909,10 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled,
         }
         if (stmt->kind == S_FILE_SAVE && !entries->filsv) {
             report_error_at(stmt->line, stmt->column, "ytd::filsv requires !#entryuse <filsv>");
+            return false;
+        }
+        if (stmt->kind == S_TIMEO && !entries->timeo) {
+            report_error_at(stmt->line, stmt->column, "ytd::timeo requires !#entryuse <timeo>");
             return false;
         }
         if (stmt->kind == S_INCLUDE) {
@@ -1995,7 +2036,7 @@ int ypp_runtime_check_file_ex(const char *path, int allow_external_calls) {
     if (!source) return 1;
     free(semantic_globals.names);
     semantic_globals = (SemanticNames){0};
-    EntryValidationState entries = { false, false, false };
+    EntryValidationState entries = { false, false, false, false };
     bool okay = check_source_recursive(source, path, 0, &entries);
     free(source);
     return (okay && diagnostic_count == 0 && !failed) ? 0 : 1;
@@ -2009,6 +2050,9 @@ int ypp_runtime_main(int argc, char **argv) {
     Env *globals = new_env(NULL);
     program_status = 0;
     inout_enabled = false;
+    err_enabled = false;
+    filsv_enabled = false;
+    timeo_enabled = false;
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("YPP %s\n", YPP_VERSION);
         return 0;
