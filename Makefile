@@ -58,7 +58,7 @@ $(BUILD_DIR)/libypp_runtime.a: $(C_OBJECTS)
 	$(AR) rcs $@ $(C_OBJECTS)
 
 $(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp src/runtime.h | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -DGYPP_RUNTIME_LIBRARY_PATH=\\\"$(abspath $(BUILD_DIR)/libypp_runtime.a)\\\" -c $< -o $@
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -DGYPP_RUNTIME_LIBRARY_PATH=\"$(abspath $(BUILD_DIR)/libypp_runtime.a)\" -c $< -o $@
 
 gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) $(BUILD_DIR)/libypp_runtime.a
 	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
