@@ -6,6 +6,7 @@ if ./gy++ -c tests/missing_entry_header.ysrpp -o build/missing-entry.ysro >"$log
     echo "gy++ accepted ytd::yout without !#entryuse <inout>" >&2
     exit 1
 fi
+cat "$log"
 grep -q "tests/missing_entry_header.hlypp:2: error: ytd::yout requires !#entryuse <inout>" "$log"
 grep -q "|     ytd::yout ||" "$log"
 grep -q "|     \^" "$log"
