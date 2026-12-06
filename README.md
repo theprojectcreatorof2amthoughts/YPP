@@ -65,7 +65,7 @@ dodef main() {
 }
 ~~~
 
-`!#entryuse <inout>` activates the I/O entry package, `ytd::yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, `ytd::yin` reads input with an optional prompt, and `stat` sets an integer process exit status from 0 to 255. Top-level functions are declared with `dodef`; a top-level `dodef main()` is automatically invoked after imports and top-level initialization. `define` remains for local helpers inside a `dodef` function and for class methods. See [the grammar guide](docs/GRAMMAR.md).
+`!#entryuse <inout>` activates the I/O entry package, `ytd::yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, `ytd::yin` reads input with an optional prompt, and `stat` sets an integer process exit status from 0 to 255. Top-level value-returning functions are declared with `dodef`; no-value functions use `funemp`, like C++ `void`. A top-level `dodef main()` or `funemp main()` is automatically invoked after imports and top-level initialization. `define` declares a nested helper inside either function, a class method, or a file-scope helper in a `.hlypp` header library. A `funemp` function may use `give;` for an early exit but cannot return a value. See [the grammar guide](docs/GRAMMAR.md).
 
 Y++ also exposes embedded standard libraries through `!#entryuse`: `core`, `math`, `mathx`, `string`, `strings`, `stringx`, `convert` (or `conversion`), `logic`, `geometry`, `geometry3d`, `physics`, `statistics`, `testing`, and `validation`. These load the matching embedded `.hlypp` helpers into the current program environment. `string` loads both string helper libraries. See [the entry package example](examples/entryuse.ysrpp).
 
@@ -97,7 +97,7 @@ Use `class Child extends Parent` for single inheritance. The inherited class bod
 
 The Y_ interpreter core has been ported into YXX's C runtime and linked into a C++20 executable. It provides:
 - Values: void, number, string, boolean, function, and memory.
-- Nested environments, lexical closures, top-level `dodef` functions, function-local `define` helpers, recursion, and give.
+- Nested environments, lexical closures, top-level `dodef` and `funemp` functions, function-local `define` helpers, recursion, and give.
 - when / doit / else / done, repeatwhile / execute / done, and escape.
 - writescrn >^ and errstate <^.
 - Custom variables using !$name and braced custom names.
