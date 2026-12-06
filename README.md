@@ -155,7 +155,7 @@ int main(int argc, char **argv) {
 
 Registered host functions are callable from YXX source like ordinary functions. Supported bridge values are void, number, string, and boolean. String results are copied by the runtime before the callback returns. The bundled CLI registers cpp_add as a working example.
 
-This is a host-function ABI bridge, not a general C++ header parser or automatic binding generator. `gy++` creates a native executable by embedding the selected YXX source and linking the YXX runtime; it does not translate each YXX statement into standalone machine code. General C++ class/object marshalling remains future work.
+This is a host-function ABI bridge, not a general C++ header parser or automatic binding generator. The interpreter continues to use the Y++ runtime; `gy++` is a separate ahead-of-time native compiler that emits LLVM IR for the currently supported source subset. General C++ class/object marshalling remains future work.
 
 ## Library behavior
 
@@ -167,7 +167,7 @@ This is a host-function ABI bridge, not a general C++ header parser or automatic
 - tests/runtime.ysrpp exercises runtime evaluation, recursion, loops, strings, memory, imports, and the C++ host bridge.
 - .github/workflows/build.yml builds with both Make and CMake and runs smoke tests.
 
-YXX is experimental. It does not claim C++ language compatibility, static type checking, a C++ parser, or direct YXX-to-machine-code translation.
+YXX is experimental. It does not claim C++ language compatibility, static type checking, or a C++ parser. Native compiler coverage is still narrower than interpreter coverage; unsupported constructs are rejected until their LLVM lowering is implemented.
 
 
 ## Y++ syntax entries
