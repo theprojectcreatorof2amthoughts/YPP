@@ -19,7 +19,7 @@ if CLICOLOR_FORCE=1 ./gy++ tests/invalid_undefined_name.ysrpp -o "$output" >"$co
     echo "gy++ accepted an undefined name during color test" >&2
     exit 1
 fi
-escape="$(printf '\\033')"
+escape="$(printf '\033')"
 grep -Fq "${escape}[1;36m" "$color_log"
 grep -Fq "${escape}[1;31m" "$color_log"
 
