@@ -8,7 +8,7 @@ cat >"$tmp/timeo.ysrpp" <<'EOF'
 !#entryuse <timeo>
 !#entryuse <inout>
 
-dofunc pausebriefly() {
+funemp pausebriefly() {
     ytd::yout || "before";
     ytd::timeo || 1;
     ytd::yout || "after";
