@@ -16,25 +16,25 @@ dodef validate_has_text(value) {
 }
 
 dodef validate_email_basic(value) {
-    when isstring(value) == no doit
+    when isstring(value) == no {
         give no
-    done
-    when contains(value, "@") == no doit
+    }
+    when contains(value, "@") == no {
         give no
-    done
-    when contains(value, ".") == no doit
+    }
+    when contains(value, ".") == no {
         give no
-    done
-    when length(value) < 5 doit
+    }
+    when length(value) < 5 {
         give no
-    done
+    }
     give yes
 }
 
 dodef validate_starts_with_letter(value) {
-    when length(value) == 0 doit
+    when length(value) == 0 {
         give no
-    done
+    }
     stash first = charat(value, 0)
     give lower(first) ~= upper(first)
 }

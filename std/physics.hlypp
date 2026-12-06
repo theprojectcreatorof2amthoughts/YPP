@@ -1,17 +1,17 @@
 ## Introductory classical-physics calculations. Use consistent SI units.
 dodef physics_speed(distance, time) {
-    when time == 0 doit
+    when time == 0 {
         give void;
-    done
+    }
     give distance / time;
 }
 dodef physics_distance(speed, time) {
     give speed * time;
 }
 dodef physics_acceleration(final_velocity, initial_velocity, time) {
-    when time == 0 doit
+    when time == 0 {
         give void;
-    done
+    }
     give (final_velocity - initial_velocity) / time;
 }
 dodef physics_force(mass, acceleration) {
@@ -27,15 +27,15 @@ dodef physics_potential_energy(mass, gravity, height) {
     give mass * gravity * height;
 }
 dodef physics_density(mass, volume) {
-    when volume == 0 doit
+    when volume == 0 {
         give void;
-    done
+    }
     give mass / volume;
 }
 dodef physics_pressure(force, area) {
-    when area == 0 doit
+    when area == 0 {
         give void;
-    done
+    }
     give force / area;
 }
 dodef physics_ohms_voltage(current, resistance) {
@@ -58,9 +58,9 @@ class PhysicsBody {
         give 0.5 * this.mass * this.velocity ** 2;
     }
     define apply_force(force, duration) {
-        when this.mass ~= 0 doit
+        when this.mass ~= 0 {
             this.velocity = this.velocity + (force / this.mass) * duration;
-        done
+        }
         give this.velocity;
     }
 };

@@ -35,6 +35,10 @@ jobs:
         run: sh tests/test_classes.sh
       - name: Modern header library test
         run: make test-modern-headers
+      - name: Y++ funemp function test
+        run: sh tests/test_funemp.sh
+      - name: Y++ mandatory brace syntax test
+        run: make test-braces
       - name: Legacy input directive test
         run: printf 'input-ok\n' | ./ylang++ examples/input.ysrpp | grep -q 'input-ok'
       - name: Y++ yin stream input test

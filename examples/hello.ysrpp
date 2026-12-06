@@ -8,12 +8,12 @@ dodef main() {
         ytd::yout || "Hello, " .. name || finl;
     }
 
-    when score >= 50 doit
+    when score >= 50 {
         greet("Y++");
         ytd::yout || square(9) || finl;
-    else
+    } else {
         ytd::yout || "Keep learning" || finl;
-    done
+    }
 
     stat 0;
 }
