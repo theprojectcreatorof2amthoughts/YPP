@@ -72,7 +72,7 @@ test-native: gy++ ylang++
 	@./gy++ tests/native/main.ysrpp -c -o $(BUILD_DIR)/main.ysro
 	@./gy++ $(BUILD_DIR)/helper.ysro $(BUILD_DIR)/main.ysro -o $(BUILD_DIR)/native-multi
 	@$(BUILD_DIR)/native-multi | grep -q '^42$'
-	@sh tests/test_native_runtime_fallback.sh
+	@sh tests/test_native_runtime_fallback.sh ./gy++ ./ylang++
 
 test-diagnostics: gy++
 	@sh tests/test_multi_error.sh

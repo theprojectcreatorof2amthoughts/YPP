@@ -73,6 +73,7 @@ jobs:
           ./gy++ examples/hello.ysrpp -o build/hello-runtime-fallback
           ./build/hello-runtime-fallback > build/hello-fallback.txt
           diff -u build/hello-interpreted.txt build/hello-fallback.txt
+          sh tests/test_native_runtime_fallback.sh ./gy++ ./ylang++
   cmake-build:
     runs-on: ubuntu-latest
     steps:
@@ -90,3 +91,4 @@ jobs:
           ./build-cmake/gy++ examples/hello.ysrpp -o build-cmake/hello-runtime-fallback
           ./build-cmake/hello-runtime-fallback > build-cmake/hello-fallback.txt
           diff -u build-cmake/hello-interpreted.txt build-cmake/hello-fallback.txt
+          sh tests/test_native_runtime_fallback.sh ./build-cmake/gy++ ./build-cmake/ylang++
