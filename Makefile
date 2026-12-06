@@ -1,5 +1,6 @@
 CC ?= cc
 CXX ?= c++
+AR ?= ar
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS ?= -Iinclude -Isrc
@@ -52,14 +53,17 @@ ylang++: $(C_OBJECTS) $(CPP_OBJECTS)
 clean:
 	rm -rf $(BUILD_DIR) ylang++ gy++ ypp
 
-# Integrated Y++ native compiler: the frontend emits LLVM IR directly.
-$(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
+# Integrated Y++ native compiler: LLVM fast path plus runtime compatibility lowering.
+$(BUILD_DIR)/libypp_runtime.a: $(C_OBJECTS)
+	$(AR) rcs $@ $(C_OBJECTS)
 
-gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o
-	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(LDFLAGS)
+$(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp src/runtime.h | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -DGYPP_RUNTIME_LIBRARY_PATH=\"$(abspath $(BUILD_DIR)/libypp_runtime.a)\" -c $< -o $@
 
-test-native: gy++
+gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) $(BUILD_DIR)/libypp_runtime.a
+	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
+
+test-native: gy++ ylang++
 	@mkdir -p $(BUILD_DIR)
 	@./gy++ tests/native/hello.ysrpp -o $(BUILD_DIR)/native-hello
 	@$(BUILD_DIR)/native-hello | grep -q 'native-ypp-ok'
@@ -67,7 +71,8 @@ test-native: gy++
 	@./gy++ tests/native/helper.ysrpp -c -o $(BUILD_DIR)/helper.ysro
 	@./gy++ tests/native/main.ysrpp -c -o $(BUILD_DIR)/main.ysro
 	@./gy++ $(BUILD_DIR)/helper.ysro $(BUILD_DIR)/main.ysro -o $(BUILD_DIR)/native-multi
-	@$(BUILD_DIR)/native-multi | grep -q '^42$$'
+	@$(BUILD_DIR)/native-multi | grep -q '^42$'
+	@sh tests/test_native_runtime_fallback.sh
 
 test-diagnostics: gy++
 	@sh tests/test_multi_error.sh

@@ -1,5 +1,6 @@
 #include "ypp/lexer.hpp"
 #include "ypp/token.hpp"
+#include "runtime.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -44,13 +45,15 @@ public:
             if (check(ypp::TokenKind::Directive)) {
                 const auto directive = advance();
                 if (directive.lexeme.rfind("!#entryuse <inout>", 0) != 0) {
-                    fail(directive, "native LLVM backend currently supports only !#entryuse <inout>");
+                    runtime_fallback_required_ = true;
+                    fail(directive, "requires the full Y++ runtime");
                     return false;
                 }
                 continue;
             }
             if (!matchWord("dodef")) {
-                fail(peek(), "expected a top-level dodef function");
+                runtime_fallback_required_ = true;
+                fail(peek(), "requires top-level declarations supported by the Y++ runtime");
                 return false;
             }
             if (!parseFunction()) return false;
@@ -131,6 +134,8 @@ public:
             << std::string(marker_length > 1 ? marker_length - 1 : 0, '~');
         return out.str();
     }
+
+    bool runtimeFallbackRequired() const { return runtime_fallback_required_; }
 
 private:
     const ypp::Token& peek(std::size_t n=0) const {
@@ -225,14 +230,14 @@ private:
             body_<<"  "<<slot<<" = alloca double\n";
             std::string value="0.0";
             if(check(ypp::TokenKind::Operator)&&peek().lexeme=="=") {
-                advance(); Value v; if(!parseExpression(v,0)||v.string_value) { if(error_.empty()) fail(peek(),"native local variables must be numeric"); return false; } value=v.ir;
+                advance(); Value v; if(!parseExpression(v,0)||v.string_value) { runtime_fallback_required_ = true; if(error_.empty()) fail(peek(),"string locals require the full Y++ runtime"); return false; } value=v.ir;
             }
             if(!expect(ypp::TokenKind::Semicolon,"expected ';' after stash declaration")) return false;
             body_<<"  store double "<<value<<", ptr "<<slot<<"\n"; variables_[name]=slot; return true;
         }
         if(matchWord("give")||matchWord("stat")) {
             const bool status=tokens_[current_-1].lexeme=="stat";
-            Value v; if(!parseExpression(v,0)||v.string_value) { if(error_.empty()) fail(peek(),"return requires a numeric expression"); return false; }
+            Value v; if(!parseExpression(v,0)||v.string_value) { runtime_fallback_required_ = true; if(error_.empty()) fail(peek(),"string returns require the full Y++ runtime"); return false; }
             if(!expect(ypp::TokenKind::Semicolon,"expected ';' after return")) return false;
             if(status) { auto n=emit("fptosi double "+v.ir+" to i32"); body_<<"  ret i32 "<<n<<"\n"; }
             else body_<<"  ret double "<<v.ir<<"\n";
@@ -259,7 +264,7 @@ private:
         if(check(ypp::TokenKind::Identifier)&&peek(1).kind==ypp::TokenKind::Operator&&peek(1).lexeme=="=") {
             const auto name=advance().lexeme; advance();
             auto it=variables_.find(name); if(it==variables_.end()) { fail(peek(),"assignment to unknown variable '"+name+"'"); return false; }
-            Value v; if(!parseExpression(v,0)||v.string_value) { if(error_.empty()) fail(peek(),"assignment requires numeric expression"); return false; }
+            Value v; if(!parseExpression(v,0)||v.string_value) { runtime_fallback_required_ = true; if(error_.empty()) fail(peek(),"string assignments require the full Y++ runtime"); return false; }
             if(!expect(ypp::TokenKind::Semicolon,"expected ';' after assignment")) return false;
             body_<<"  store double "<<v.ir<<", ptr "<<it->second<<"\n"; return true;
         }
@@ -268,7 +273,8 @@ private:
             if(!expect(ypp::TokenKind::Semicolon,"expected ';' after expression")) return false;
             return true;
         }
-        fail(peek(),"unsupported native statement (supported: stash, give, stat, ytd::yout, calls)"); return false;
+        runtime_fallback_required_ = true;
+        fail(peek(),"statement requires the full Y++ runtime"); return false;
     }
     static int precedence(const std::string& op) {
         if(op=="=="||op=="!="||op=="<"||op==">"||op=="<="||op==">=") return 1;
@@ -281,7 +287,7 @@ private:
         while(check(ypp::TokenKind::Operator)) {
             const auto op=peek().lexeme; const int p=precedence(op); if(p<minp) break; advance();
             Value rhs; if(!parseExpression(rhs,p+1)) return false;
-            if(lhs.string_value||rhs.string_value) { fail(peek(),"string concatenation is not yet supported by native backend"); return false; }
+            if(lhs.string_value||rhs.string_value) { runtime_fallback_required_ = true; fail(peek(),"string expressions require the full Y++ runtime"); return false; }
             std::string ins;
             if(op=="+") ins="fadd";
             else if(op=="-") ins="fsub";
@@ -317,7 +323,7 @@ private:
             if(match(ypp::TokenKind::LeftParen)) {
                 std::vector<Value> args;
                 if(!check(ypp::TokenKind::RightParen)) do {
-                    Value a; if(!parseExpression(a,0)||a.string_value) { if(error_.empty()) fail(peek(),"native function arguments must be numeric"); return false; } args.push_back(a);
+                    Value a; if(!parseExpression(a,0)||a.string_value) { runtime_fallback_required_ = true; if(error_.empty()) fail(peek(),"string arguments require the full Y++ runtime"); return false; } args.push_back(a);
                 } while(match(ypp::TokenKind::Comma));
                 if(!expect(ypp::TokenKind::RightParen,"expected ')' after arguments")) return false;
                 auto ins=calls_.emplace(name,args.size()); if(!ins.second&&ins.first->second!=args.size()) { fail(peek(),"inconsistent argument count for '"+name+"'"); return false; }
@@ -335,6 +341,7 @@ private:
     std::size_t current_{0},temp_id_{0};
     std::string error_;
     std::size_t error_line_{0}, error_column_{0}, error_offset_{0}, error_length_{0};
+    bool runtime_fallback_required_{false};
     std::ostringstream body_;
     std::map<std::string,std::size_t> calls_;
     std::set<std::string> function_names_;
@@ -343,6 +350,61 @@ private:
     std::vector<Function> functions_;
     bool terminated_{false};
 };
+
+
+std::string llvmBytes(const std::string& value) {
+    std::ostringstream out;
+    for (unsigned char c : value) {
+        if (c >= 32 && c <= 126 && c != '"' && c != '\\') out << static_cast<char>(c);
+        else {
+            const char* hex = "0123456789ABCDEF";
+            out << '\\' << hex[c >> 4] << hex[c & 15];
+        }
+    }
+    out << "\\00";
+    return out.str();
+}
+std::string runtimeWrapperIR(const std::string& source, const std::string& path) {
+    const std::string encoded_source = llvmBytes(source);
+    const std::string encoded_path = llvmBytes(path);
+    std::ostringstream ir;
+    ir << "; LLVM IR compatibility entry point for the full Y++ runtime\n"
+       << "source_filename = \"Y++ runtime compatibility wrapper\"\n"
+       << "declare i32 @ypp_runtime_run_source(ptr, ptr)\n"
+       << "@.ypp.source = private unnamed_addr constant [" << source.size() + 1
+       << " x i8] c\"" << encoded_source << "\"\n"
+       << "@.ypp.path = private unnamed_addr constant [" << path.size() + 1
+       << " x i8] c\"" << encoded_path << "\"\n"
+       << "define i32 @main() {\nentry:\n"
+       << "  %status = call i32 @ypp_runtime_run_source(ptr getelementptr inbounds (["
+       << source.size() + 1 << " x i8], ptr @.ypp.source, i32 0, i32 0), ptr getelementptr inbounds (["
+       << path.size() + 1 << " x i8], ptr @.ypp.path, i32 0, i32 0))\n"
+       << "  ret i32 %status\n}\n";
+    return ir.str();
+}
+std::string runtimeArchivePath(const char* argv0) {
+    if (const char* configured = std::getenv("GYPP_RUNTIME_LIBRARY"); configured && *configured)
+        return configured;
+#ifdef GYPP_RUNTIME_LIBRARY_PATH
+    const std::string configured_path = GYPP_RUNTIME_LIBRARY_PATH;
+#else
+    const std::string configured_path;
+#endif
+    auto exists = [](const std::string& path) {
+        std::ifstream file(path, std::ios::binary);
+        return static_cast<bool>(file);
+    };
+    if (!configured_path.empty() && exists(configured_path)) return configured_path;
+    const std::string executable = argv0 ? argv0 : "";
+    const auto slash = executable.find_last_of("/\\");
+    const std::string directory = slash == std::string::npos ? "." : executable.substr(0, slash);
+    const std::vector<std::string> candidates = {
+        directory + "/../lib/libypp_runtime.a", directory + "/../lib/ypp_runtime.lib",
+        directory + "/libypp_runtime.a", directory + "/ypp_runtime.lib"
+    };
+    for (const auto& candidate : candidates) if (exists(candidate)) return candidate;
+    return configured_path;
+}
 
 bool hasExt(const std::string& s,const std::string& e) { return s.size()>=e.size()&&s.compare(s.size()-e.size(),e.size(),e)==0; }
 std::string defaultOutput(const std::string& path) {
@@ -390,19 +452,45 @@ int main(int argc,char** argv) {
     if(output.empty()) output=defaultOutput(inputs[0]);
     if(compileOnly&&!hasExt(output,".ysro")) output+=".ysro";
     if(!source) {
+        const std::string runtime_archive = runtimeArchivePath(argv[0]);
+        if (runtime_archive.empty()) {
+            std::cerr << "gy++: error: cannot find libypp_runtime.a; set GYPP_RUNTIME_LIBRARY to its path\n";
+            return 2;
+        }
         std::vector<std::string> args{clang}; args.insert(args.end(),flags.begin(),flags.end());
-        args.insert(args.end(),inputs.begin(),inputs.end()); args.push_back("-lm"); args.push_back("-o"); args.push_back(output);
+        args.insert(args.end(),inputs.begin(),inputs.end());
+        args.push_back(runtime_archive); args.push_back("-lm"); args.push_back("-o"); args.push_back(output);
         std::vector<char*> av; for(auto& s:args) av.push_back(s.data()); av.push_back(nullptr); return run(av.data());
     }
     std::ifstream in(inputs[0],std::ios::binary); if(!in) { std::cerr<<inputs[0]<<": error: cannot open source file\n"; return 2; }
     std::string src((std::istreambuf_iterator<char>(in)),{});
     ypp::Lexer lexer(src); LLVMCompiler compiler(lexer.scan()); std::string ir;
-    if(!compiler.compile(ir)) { std::cerr<<inputs[0]<<": error: "<<compiler.diagnostic(inputs[0],src)<<"\n"; return 1; }
+    bool used_runtime_fallback = false;
+    if(!compiler.compile(ir)) {
+        if (!compiler.runtimeFallbackRequired()) {
+            std::cerr<<compiler.diagnostic(inputs[0],src)<<"\n";
+            return 1;
+        }
+        const int validation_status = ypp_runtime_check_file(inputs[0].c_str());
+        if (validation_status != 0) return validation_status;
+        ir = runtimeWrapperIR(src, inputs[0]);
+        used_runtime_fallback = true;
+    }
     const std::string irPath=output+".gypp.ll";
     { std::ofstream out(irPath,std::ios::binary); if(!out||!(out<<ir)) { std::cerr<<irPath<<": error: cannot write LLVM IR\n"; return 2; } }
     std::vector<std::string> args{clang,"-x","ir"}; args.insert(args.end(),flags.begin(),flags.end());
     if(compileOnly) args.push_back("-c");
-    args.push_back(irPath); if(!compileOnly) args.push_back("-lm");
+    args.push_back(irPath);
+    if (!compileOnly && used_runtime_fallback) {
+        const std::string runtime_archive = runtimeArchivePath(argv[0]);
+        if (runtime_archive.empty()) {
+            std::remove(irPath.c_str());
+            std::cerr << "gy++: error: cannot find libypp_runtime.a; set GYPP_RUNTIME_LIBRARY to its path\n";
+            return 2;
+        }
+        args.push_back("-x"); args.push_back("none"); args.push_back(runtime_archive);
+    }
+    if(!compileOnly) args.push_back("-lm");
     args.push_back("-o"); args.push_back(output);
     std::vector<char*> av; for(auto& s:args) av.push_back(s.data()); av.push_back(nullptr);
     const int status=run(av.data()); std::remove(irPath.c_str()); return status;
