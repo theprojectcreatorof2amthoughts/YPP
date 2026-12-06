@@ -111,7 +111,7 @@ static bool diagnostics_color_enabled(void) {
 #ifdef _WIN32
     return _isatty(_fileno(stderr)) != 0;
 #else
-    return isatty(fileno(stderr)) != 0;
+    return isatty(STDERR_FILENO) != 0;
 #endif
 }
 
