@@ -71,6 +71,7 @@ test-native: gy++
 
 test-diagnostics: gy++
 	@sh tests/test_multi_error.sh
+	@sh tests/test_native_diagnostics.sh
 
 test-ypp-identity: ylang++
 	@sh tests/test_ypp_identity.sh
