@@ -22,7 +22,7 @@ typedef enum {
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
-typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, class_depth; bool legacy_source; } Parser;
+typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth; bool header_library; } Parser;
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 typedef struct Function Function;
@@ -36,7 +36,7 @@ typedef struct {
     union { double number; char *string; bool boolean; Function *function; Memory *memory; Class *class_type; Object *object; } as;
 } Value;
 
-struct Function { char *name; char **params; size_t param_count; Stmt *body; Env *closure; bool dodef; };
+struct Function { char *name; char **params; size_t param_count; Stmt *body; Env *closure; bool dodef; bool funemp; };
 struct Class { char *name; char *parent_name; Stmt *body; };
 struct Object { Class *class_type; Env *fields; };
 struct Env { char **names; Value *values; size_t count, capacity; Env *parent; };
@@ -68,7 +68,7 @@ struct Stmt {
         struct { char *name; Expr *size; } memory;
         char *embedded_library;
         char *directive_path;
-        struct { char *name; char **params; size_t count; Stmt *body; bool dodef; } function;
+        struct { char *name; char **params; size_t count; Stmt *body; bool dodef; bool funemp; } function;
         struct { Expr *value; } returned;
         struct { Expr *condition; Stmt *yes, *no; } conditional;
         struct { Expr *condition; Stmt *body; } loop;
@@ -548,18 +548,20 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 stmt = new_stmt(S_LOCAL, start.line); stmt->as.variable.name = name.text;
                 if (match(p, T_ASSIGN)) stmt->as.variable.value = parse_expression(p, 1);
             }
-        } else if (match_keyword(p, "dodef") || match_keyword(p, "define")) {
-            bool is_dodef = strcmp(previous(p)->text, "dodef") == 0;
-            if (is_dodef && (p->block_depth != 1 || p->class_depth != 0))
-                report_error(start.line, "dodef declarations are only allowed at the program's top level");
-            if (!is_dodef && p->dodef_depth == 0 && p->class_depth == 0 && !p->legacy_source)
-                report_error(start.line, "define is only allowed inside a dodef function or class body");
+        } else if (match_keyword(p, "dodef") || match_keyword(p, "funemp") || match_keyword(p, "define")) {
+            const char *declaration_kind = previous(p)->text;
+            bool is_dodef = strcmp(declaration_kind, "dodef") == 0;
+            bool is_funemp = strcmp(declaration_kind, "funemp") == 0;
+            if ((is_dodef || is_funemp) && (p->block_depth != 1 || p->class_depth != 0))
+                report_error(start.line, "dodef and funemp declarations are only allowed at the program's top level");
+            if (!is_dodef && !is_funemp && p->dodef_depth == 0 && p->funemp_depth == 0 && p->class_depth == 0 && !p->header_library)
+                report_error(start.line, "define is only allowed inside a dodef or funemp function, a class body, or a .hlypp header library");
             Token name = *peek(p);
             if (!expect(p, T_NAME, "expected a procedure name")) {
                 stmt = NULL;
             } else {
                 stmt = new_stmt(S_FUNCTION, start.line); stmt->as.function.name = name.text;
-                stmt->as.function.dodef = is_dodef;
+                stmt->as.function.dodef = is_dodef; stmt->as.function.funemp = is_funemp;
                 expect(p, T_LPAREN, "expected '(' after procedure name");
                 if (!match(p, T_RPAREN)) {
                     do {
@@ -571,6 +573,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     expect(p, T_RPAREN, "expected ')' after parameters");
                 }
                 if (is_dodef) ++p->dodef_depth;
+                if (is_funemp) ++p->funemp_depth;
                 if (match(p, T_LBRACE)) {
                     stmt->as.function.body = parse_block(p, false, true);
                     expect(p, T_RBRACE, "expected '}' after function body");
@@ -580,6 +583,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     expect_keyword(p, "done");
                 }
                 if (is_dodef) --p->dodef_depth;
+                if (is_funemp) --p->funemp_depth;
             }
         } else if (match_keyword(p, "class")) {
             Token name = *peek(p);
@@ -693,8 +697,11 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             stmt->as.directive_path = previous(p)->text;
         } else if (match_keyword(p, "give")) {
             stmt = new_stmt(S_RETURN, start.line);
-            if (peek(p)->kind != T_SEMI && !keyword(p, "done") && peek(p)->kind != T_EOF)
+            if (peek(p)->kind != T_SEMI && !keyword(p, "done") && peek(p)->kind != T_EOF) {
+                if (p->funemp_depth > 0)
+                    report_error(start.line, "funemp functions cannot return a value; use 'give;' to return early");
                 stmt->as.returned.value = parse_expression(p, 1);
+            }
         } else if (match_keyword(p, "escape")) {
             stmt = new_stmt(S_BREAK, start.line);
         } else if (match_keyword(p, "writescrn")) {
@@ -1449,7 +1456,7 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_FUNCTION: {
             Function *function = calloc(1, sizeof(*function));
             function->name = stmt->as.function.name; function->params = stmt->as.function.params;
-            function->param_count = stmt->as.function.count; function->body = stmt->as.function.body; function->closure = env; function->dodef = stmt->as.function.dodef;
+            function->param_count = stmt->as.function.count; function->body = stmt->as.function.body; function->closure = env; function->dodef = stmt->as.function.dodef; function->funemp = stmt->as.function.funemp;
             Value value = { .kind = V_FUNCTION, .as.function = function };
             define_value(env, function->name, value); break;
         }
@@ -1487,7 +1494,9 @@ static bool run_source(const char *source, const char *path, Env *env) {
     }
     ++source_depth;
     const char *old_path = active_path; active_path = path;
-    Parser parser = { .path = path, .legacy_source = path && strlen(path) >= 5 && strcmp(path + strlen(path) - 5, ".ysrc") == 0 };
+    size_t path_length = path ? strlen(path) : 0;
+    bool is_header_library = path && path_length >= 6 && strcmp(path + path_length - 6, ".hlypp") == 0;
+    Parser parser = { .path = path, .header_library = is_header_library };
     tokenize(&parser, source);
     Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF) report_error(peek(&parser)->line, "unexpected trailing input");
@@ -1495,7 +1504,7 @@ static bool run_source(const char *source, const char *path, Env *env) {
         execute_list(program, env);
         bool declares_entry_main = false;
         for (Stmt *declaration = program; declaration; declaration = declaration->next) {
-            if (declaration->kind == S_FUNCTION && declaration->as.function.dodef &&
+            if (declaration->kind == S_FUNCTION && (declaration->as.function.dodef || declaration->as.function.funemp) &&
                 strcmp(declaration->as.function.name, "main") == 0) {
                 declares_entry_main = true;
                 break;
