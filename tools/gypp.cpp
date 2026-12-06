@@ -72,7 +72,7 @@ public:
                "@.fmt.num.inline = private unnamed_addr constant [6 x i8] c\"%.15g\\00\"\n";
         for (std::size_t i=0;i<strings_.size();++i) {
             const std::string escaped=llvmString(strings_[i]);
-            out << "@.str." << i << " = private unnamed_addr constant [" << escaped.size() << " x i8] c\"" << escaped << "\"\n";
+            out << "@.str." << i << " = private unnamed_addr constant [" << (strings_[i].size()+1) << " x i8] c\"" << escaped << "\"\n";
         }
         out << "\n";
         for (const auto& fn : functions_) out << fn.body << "\n";
