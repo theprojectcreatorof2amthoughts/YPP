@@ -1,41 +1,53 @@
 ## Statistics helpers for scalar samples and weighted values.
-dodef stats_percentage(part, whole)
+dodef stats_percentage(part, whole) {
     when whole == 0 doit
-        give void
+        give void;
     done
-    give (part / whole) * 100
-done
-
-dodef stats_percent_change(old_value, new_value)
+    give (part / whole) * 100;
+}
+dodef stats_percent_change(old_value, new_value) {
     when old_value == 0 doit
-        give void
+        give void;
     done
-    give ((new_value - old_value) / abs(old_value)) * 100
-done
-
-dodef stats_weighted_mean(value_a, weight_a, value_b, weight_b)
+    give ((new_value - old_value) / abs(old_value)) * 100;
+}
+dodef stats_weighted_mean(value_a, weight_a, value_b, weight_b) {
     when weight_a + weight_b == 0 doit
-        give void
+        give void;
     done
-    give (value_a * weight_a + value_b * weight_b) / (weight_a + weight_b)
-done
-
-dodef stats_midrange(minimum, maximum)
-    give (minimum + maximum) / 2
-done
-
-dodef stats_z_score(value, mean_value, standard_deviation)
+    give (value_a * weight_a + value_b * weight_b) / (weight_a + weight_b);
+}
+dodef stats_midrange(minimum, maximum) {
+    give (minimum + maximum) / 2;
+}
+dodef stats_z_score(value, mean_value, standard_deviation) {
     when standard_deviation == 0 doit
-        give void
+        give void;
     done
-    give (value - mean_value) / standard_deviation
-done
-
-dodef stats_variance_two(a, b)
-    stash mean_value = (a + b) / 2
-    give ((a - mean_value) ** 2 + (b - mean_value) ** 2) / 2
-done
-
-dodef stats_standard_deviation_two(a, b)
-    give sqrt(stats_variance_two(a, b))
-done
+    give (value - mean_value) / standard_deviation;
+}
+dodef stats_variance_two(a, b) {
+    stash mean_value = (a + b) / 2;
+    give ((a - mean_value) ** 2 + (b - mean_value) ** 2) / 2;
+}
+dodef stats_standard_deviation_two(a, b) {
+    give sqrt(stats_variance_two(a, b));
+}
+class SamplePair {
+    stash first = 0;
+    stash second = 0;
+    define init(first_value, second_value) {
+        this.first = first_value;
+        this.second = second_value;
+    }
+    define mean() {
+        give (this.first + this.second) / 2;
+    }
+    define variance() {
+        stash center = this.mean();
+        give ((this.first - center) ** 2 + (this.second - center) ** 2) / 2;
+    }
+    define standard_deviation() {
+        give sqrt(this.variance());
+    }
+};

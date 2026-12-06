@@ -1,36 +1,62 @@
 ## 3D geometry helpers. Angles are in radians unless a function says otherwise.
-dodef geo3_distance(x1, y1, z1, x2, y2, z2)
-    give sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2)
-done
-
-dodef geo3_sphere_volume(radius)
-    give (4 / 3) * 3.141592653589793 * radius ** 3
-done
-
-dodef geo3_sphere_surface(radius)
-    give 4 * 3.141592653589793 * radius ** 2
-done
-
-dodef geo3_cylinder_volume(radius, height)
-    give 3.141592653589793 * radius ** 2 * height
-done
-
-dodef geo3_cylinder_surface(radius, height)
-    give 2 * 3.141592653589793 * radius * (radius + height)
-done
-
-dodef geo3_cone_volume(radius, height)
-    give (3.141592653589793 * radius ** 2 * height) / 3
-done
-
-dodef geo3_cube_volume(side)
-    give side ** 3
-done
-
-dodef geo3_cube_surface(side)
-    give 6 * side ** 2
-done
-
-dodef geo3_dot(ax, ay, az, bx, by, bz)
-    give ax * bx + ay * by + az * bz
-done
+dodef geo3_distance(x1, y1, z1, x2, y2, z2) {
+    give sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2);
+}
+dodef geo3_sphere_volume(radius) {
+    give (4 / 3) * 3.141592653589793 * radius ** 3;
+}
+dodef geo3_sphere_surface(radius) {
+    give 4 * 3.141592653589793 * radius ** 2;
+}
+dodef geo3_cylinder_volume(radius, height) {
+    give 3.141592653589793 * radius ** 2 * height;
+}
+dodef geo3_cylinder_surface(radius, height) {
+    give 2 * 3.141592653589793 * radius * (radius + height);
+}
+dodef geo3_cone_volume(radius, height) {
+    give (3.141592653589793 * radius ** 2 * height) / 3;
+}
+dodef geo3_cube_volume(side) {
+    give side ** 3;
+}
+dodef geo3_cube_surface(side) {
+    give 6 * side ** 2;
+}
+dodef geo3_dot(ax, ay, az, bx, by, bz) {
+    give ax * bx + ay * by + az * bz;
+}
+class Vector3D {
+    stash x = 0;
+    stash y = 0;
+    stash z = 0;
+    define init(x_value, y_value, z_value) {
+        this.x = x_value;
+        this.y = y_value;
+        this.z = z_value;
+    }
+    define magnitude() {
+        give sqrt(this.x ** 2 + this.y ** 2 + this.z ** 2);
+    }
+    define dot(other) {
+        give this.x * other.x + this.y * other.y + this.z * other.z;
+    }
+    define add(other) {
+        give Vector3D(this.x + other.x, this.y + other.y, this.z + other.z);
+    }
+    define cross(other) {
+        give Vector3D(this.y * other.z - this.z * other.y, this.z * other.x - this.x * other.z, this.x * other.y - this.y * other.x);
+    }
+};
+class Sphere3D {
+    stash radius = 1;
+    define init(radius_value) {
+        this.radius = radius_value;
+    }
+    define volume() {
+        give geo3_sphere_volume(this.radius);
+    }
+    define surface_area() {
+        give geo3_sphere_surface(this.radius);
+    }
+};

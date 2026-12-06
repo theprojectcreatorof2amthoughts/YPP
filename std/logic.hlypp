@@ -1,32 +1,32 @@
 ## Reusable boolean and decision helpers.
-dodef logic_xor(a, b)
+dodef logic_xor(a, b) {
     give (a either b) both invert(a both b)
-done
+}
 
-dodef logic_nand(a, b)
+dodef logic_nand(a, b) {
     give invert(a both b)
-done
+}
 
-dodef logic_nor(a, b)
+dodef logic_nor(a, b) {
     give invert(a either b)
-done
+}
 
-dodef logic_all_three(a, b, c)
+dodef logic_all_three(a, b, c) {
     give a both b both c
-done
+}
 
-dodef logic_any_three(a, b, c)
+dodef logic_any_three(a, b, c) {
     give a either b either c
-done
+}
 
-dodef logic_in_bounds(value, lower, upper)
+dodef logic_in_bounds(value, lower, upper) {
     give value >= lower both value <= upper
-done
+}
 
-dodef logic_choose(condition, when_true, when_false)
+dodef logic_choose(condition, when_true, when_false) {
     when condition doit
         give when_true
     else
         give when_false
     done
-done
+}

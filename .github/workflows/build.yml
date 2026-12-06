@@ -33,6 +33,8 @@ jobs:
         run: sh tests/test_ypp_identity.sh
       - name: Y++ object model test
         run: sh tests/test_classes.sh
+      - name: Modern header library test
+        run: make test-modern-headers
       - name: Y++ funemp function test
         run: sh tests/test_funemp.sh
       - name: Legacy input directive test
