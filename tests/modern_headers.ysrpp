@@ -1,0 +1,31 @@
+!#entryuse <inout>
+!#inclib %std/math.hlypp%
+!#inclib %std/geometry.hlypp%
+!#inclib %std/geometry3d.hlypp%
+!#inclib %std/convert.hlypp%
+!#inclib %std/physics.hlypp%
+!#inclib %std/statistics.hlypp%
+!#inclib %std/strings.hlypp%
+
+dodef main() {
+    stash number = MathValue(3);
+    stash origin = Point2D(0, 0);
+    stash point = Point2D(3, 4);
+    stash circle = Circle2D(0, 0, 5);
+    stash vector = Vector3D(1, 2, 2);
+    stash temperature = Temperature(0);
+    stash body = PhysicsBody(2, 3);
+    stash samples = SamplePair(2, 4);
+    stash builder = StringBuilder("Y");
+    builder.append("++");
+
+    ytd::yout || number.square() || finl;
+    ytd::yout || origin.distance_to(point) || finl;
+    ytd::yout || circle.contains(point) || finl;
+    ytd::yout || vector.magnitude() || finl;
+    ytd::yout || temperature.fahrenheit() || finl;
+    ytd::yout || body.kinetic_energy() || finl;
+    ytd::yout || samples.mean() || finl;
+    ytd::yout || builder.text() || finl;
+    stat 0;
+}

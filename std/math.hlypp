@@ -1,7 +1,23 @@
-## YPP math helper library.
-dodef square(value)
-    give value * value
-done
-dodef cube(value)
-    give value * value * value
-done
+## Y++ math helpers. Header functions use the modern brace-based declaration syntax.
+dodef square(value) {
+    give value * value;
+}
+dodef cube(value) {
+    give value * value * value;
+}
+## Object-oriented numeric value.
+class MathValue {
+    stash value = 0;
+    define init(initial_value) {
+        this.value = initial_value;
+    }
+    define square() {
+        give this.value * this.value;
+    }
+    define cube() {
+        give this.value * this.value * this.value;
+    }
+    define absolute() {
+        give abs(this.value);
+    }
+};
