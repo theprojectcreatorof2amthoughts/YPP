@@ -82,6 +82,56 @@ public:
 
     const std::string& error() const { return error_; }
 
+    std::string diagnostic(const std::string& filename, const std::string& source) const {
+        if (error_line_ == 0) return filename + ": error: " + error_;
+
+        const std::size_t line_start = error_offset_ == 0
+            ? std::string::npos : source.rfind('\n', error_offset_ - 1);
+        const std::size_t start = line_start == std::string::npos ? 0 : line_start + 1;
+        const std::size_t newline = source.find('\n', start);
+        std::size_t end = newline == std::string::npos ? source.size() : newline;
+        if (end > start && source[end - 1] == '\r') --end;
+        const std::string source_line = source.substr(start, end - start);
+
+        auto visual_width = [](const std::string& value) {
+            std::size_t width = 0;
+            for (char c : value) width = c == '\t' ? ((width / 8) + 1) * 8 : width + 1;
+            return width;
+        };
+        auto expand_tabs = [](const std::string& value) {
+            std::string expanded;
+            std::size_t column = 0;
+            for (char c : value) {
+                if (c == '\t') {
+                    const std::size_t spaces = 8 - (column % 8);
+                    expanded.append(spaces, ' ');
+                    column += spaces;
+                } else {
+                    expanded.push_back(c);
+                    ++column;
+                }
+            }
+            return expanded;
+        };
+
+        const std::size_t offset_in_line = error_offset_ >= start
+            ? std::min(error_offset_ - start, source_line.size()) : 0;
+        const std::size_t caret_column = visual_width(source_line.substr(0, offset_in_line));
+        std::size_t marker_length = error_length_ == 0 ? 1 : error_length_;
+        if (offset_in_line + marker_length > source_line.size())
+            marker_length = source_line.size() > offset_in_line ? source_line.size() - offset_in_line : 1;
+        marker_length = std::max<std::size_t>(1, visual_width(source_line.substr(offset_in_line, marker_length)));
+
+        const std::string line_number = std::to_string(error_line_);
+        std::ostringstream out;
+        out << filename << ':' << error_line_ << ':' << error_column_ << ": error: " << error_ << '\n';
+        out << std::string(line_number.size() + 1, ' ') << " | " << expand_tabs(source_line) << '\n';
+        out << std::string(line_number.size() + 1, ' ') << " | "
+            << std::string(caret_column, ' ') << '^'
+            << std::string(marker_length > 1 ? marker_length - 1 : 0, '~');
+        return out.str();
+    }
+
 private:
     const ypp::Token& peek(std::size_t n=0) const {
         const auto i=current_+n;
@@ -96,7 +146,11 @@ private:
     bool expect(ypp::TokenKind k,const char* msg) { if(match(k)) return true; fail(peek(),msg); return false; }
     void fail(const ypp::Token& t,const std::string& msg) {
         if(!error_.empty()) return;
-        std::ostringstream s; s<<"line "<<t.location.line<<", column "<<t.location.column<<": "<<msg; error_=s.str();
+        error_ = msg;
+        error_line_ = t.location.line;
+        error_column_ = t.location.column;
+        error_offset_ = t.location.offset;
+        error_length_ = t.lexeme.size();
     }
     static std::string parameterTypes(std::size_t n) {
         if(!n) return "";
@@ -280,6 +334,7 @@ private:
     std::vector<ypp::Token> tokens_;
     std::size_t current_{0},temp_id_{0};
     std::string error_;
+    std::size_t error_line_{0}, error_column_{0}, error_offset_{0}, error_length_{0};
     std::ostringstream body_;
     std::map<std::string,std::size_t> calls_;
     std::set<std::string> function_names_;
@@ -342,7 +397,7 @@ int main(int argc,char** argv) {
     std::ifstream in(inputs[0],std::ios::binary); if(!in) { std::cerr<<inputs[0]<<": error: cannot open source file\n"; return 2; }
     std::string src((std::istreambuf_iterator<char>(in)),{});
     ypp::Lexer lexer(src); LLVMCompiler compiler(lexer.scan()); std::string ir;
-    if(!compiler.compile(ir)) { std::cerr<<inputs[0]<<": error: "<<compiler.error()<<"\n"; return 1; }
+    if(!compiler.compile(ir)) { std::cerr<<inputs[0]<<": error: "<<compiler.diagnostic(inputs[0],src)<<"\n"; return 1; }
     const std::string irPath=output+".gypp.ll";
     { std::ofstream out(irPath,std::ios::binary); if(!out||!(out<<ir)) { std::cerr<<irPath<<": error: cannot write LLVM IR\n"; return 2; } }
     std::vector<std::string> args{clang,"-x","ir"}; args.insert(args.end(),flags.begin(),flags.end());
