@@ -534,7 +534,7 @@ static Expr *parse_expression(Parser *p, int minimum) {
 static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
     ++p->block_depth;
     Stmt *head = NULL, **tail = &head;
-    while (peek(p)->kind != T_EOF && (p->legacy_source || !keyword(p, "done")) &&
+    while (peek(p)->kind != T_EOF && (!p->legacy_source || !keyword(p, "done")) &&
            !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) {
         if (!p->legacy_source && (keyword(p, "done") || keyword(p, "doit") || keyword(p, "execute"))) {
             report_error(peek(p)->line, "legacy block keywords are not valid in modern Y++; use '{' and '}'");
