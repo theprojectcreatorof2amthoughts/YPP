@@ -33,6 +33,8 @@ jobs:
         run: sh tests/test_ypp_identity.sh
       - name: Y++ object model test
         run: sh tests/test_classes.sh
+      - name: Y++ funemp function test
+        run: sh tests/test_funemp.sh
       - name: Legacy input directive test
         run: printf 'input-ok\n' | ./ylang++ examples/input.ysrpp | grep -q 'input-ok'
       - name: Y++ yin stream input test
