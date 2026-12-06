@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -382,6 +383,60 @@ std::string runtimeWrapperIR(const std::string& source, const std::string& path)
        << "  ret i32 %status\n}\n";
     return ir.str();
 }
+std::string shellQuote(const std::string& value) {
+#ifdef _WIN32
+    std::string quoted = "\"" ;
+    for (char c : value) {
+        if (c == '"') quoted += "\\\"";
+        else quoted += c;
+    }
+    quoted += '"';
+    return quoted;
+#else
+    std::string quoted = "'";
+    for (char c : value) {
+        if (c == '\'') quoted += "'\\''";
+        else quoted += c;
+    }
+    quoted += "'";
+    return quoted;
+#endif
+}
+
+std::string clangTargetTriple(const char* clang) {
+    const std::string command = shellQuote(clang ? clang : "clang++") + " -dumpmachine";
+#ifdef _WIN32
+    FILE* pipe = _popen(command.c_str(), "r");
+#else
+    FILE* pipe = popen(command.c_str(), "r");
+#endif
+    if (!pipe) return {};
+    std::string triple;
+    char buffer[256];
+    while (std::fgets(buffer, sizeof(buffer), pipe)) triple += buffer;
+#ifdef _WIN32
+    const int status = _pclose(pipe);
+#else
+    const int status = pclose(pipe);
+#endif
+    if (status != 0) return {};
+    while (!triple.empty() && std::isspace(static_cast<unsigned char>(triple.back())))
+        triple.pop_back();
+    const auto first = triple.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return {};
+    triple.erase(0, first);
+    if (triple.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.+-") != std::string::npos)
+        return {};
+    return triple;
+}
+
+bool addTargetTriple(std::string& ir, const std::string& triple) {
+    const auto source = ir.find("source_filename = ");
+    if (source == std::string::npos) return false;
+    ir.insert(source, "target triple = \"" + triple + "\"\n");
+    return true;
+}
+
 std::string runtimeArchivePath(const char* argv0) {
     if (const char* configured = std::getenv("GYPP_RUNTIME_LIBRARY"); configured && *configured)
         return configured;
@@ -466,6 +521,12 @@ int main(int argc,char** argv) {
     std::string src((std::istreambuf_iterator<char>(in)),{});
     const int validation_status = ypp_runtime_check_file_ex(inputs[0].c_str(), compileOnly ? 1 : 0);
     if (validation_status != 0) return validation_status;
+    const std::string target_triple = clangTargetTriple(clang);
+    if (target_triple.empty()) {
+        std::cerr << "gy++: error: cannot determine the target triple from "
+                  << clang << " -dumpmachine\\n";
+        return 2;
+    }
     ypp::Lexer lexer(src); LLVMCompiler compiler(lexer.scan()); std::string ir;
     bool used_runtime_fallback = false;
     if(!compiler.compile(ir)) {
@@ -475,6 +536,10 @@ int main(int argc,char** argv) {
         }
         ir = runtimeWrapperIR(src, inputs[0]);
         used_runtime_fallback = true;
+    }
+    if (!addTargetTriple(ir, target_triple)) {
+        std::cerr << "gy++: error: generated LLVM IR is missing its source_filename directive\\n";
+        return 2;
     }
     const std::string irPath=output+".gypp.ll";
     { std::ofstream out(irPath,std::ios::binary); if(!out||!(out<<ir)) { std::cerr<<irPath<<": error: cannot write LLVM IR\n"; return 2; } }
