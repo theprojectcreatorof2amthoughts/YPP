@@ -53,6 +53,8 @@ jobs:
         run: make test-entry-validation
       - name: Compile-time undefined-name validation
         run: make test-undefined-names
+      - name: Y++ timeo entry test
+        run: make test-timeo
       - name: Build a Y_ module and load it from Y++
         run: |
           make -C Y_
