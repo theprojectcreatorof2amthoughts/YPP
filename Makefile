@@ -21,7 +21,7 @@ all: ylang++ gy++
 help:
 	@echo "YLANG++ build targets:"
 	@echo "  make              Build YLANG++ and the gy++ native compiler"
-	@echo "  make gy++         Build the YPP native compiler driver"
+	@echo "  make gy++         Build the integrated Y++ LLVM native compiler"
 	@echo "  make libraries    Generate the embedded .hlypp library table"
 	@echo "  make clean        Remove generated files and executable"
 $(BUILD_DIR):
@@ -50,14 +50,14 @@ $(BUILD_DIR)/parser.o: src/parser.cpp include/ypp/parser.hpp include/ypp/ast.hpp
 ylang++: $(C_OBJECTS) $(CPP_OBJECTS)
 	$(CXX) -o $@ $(C_OBJECTS) $(CPP_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
 clean:
-	rm -rf $(BUILD_DIR) ylang++ gy++ gypp_codegen ypp
+	rm -rf $(BUILD_DIR) ylang++ gy++ ypp
 
-# Y++ native code generator and compiler driver.
-gypp_codegen: tools/gypp_codegen.cpp src/lexer.cpp include/ypp/lexer.hpp include/ypp/token.hpp
-	$(CXX) $(CXXFLAGS) -Iinclude -o '$@' tools/gypp_codegen.cpp src/lexer.cpp
+# Integrated Y++ native compiler: the frontend emits LLVM IR directly.
+$(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
-gy++: tools/gypp.c gypp_codegen
-	$(CC) $(CFLAGS) -o '$@' tools/gypp.c
+gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o
+	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(LDFLAGS)
 
 test-native: gy++
 	@mkdir -p $(BUILD_DIR)

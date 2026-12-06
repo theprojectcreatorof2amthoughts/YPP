@@ -40,7 +40,7 @@ gy++ tests/native/hello.ysrpp -o hello-native
 ./hello-native
 ~~~
 
-The `gy++` driver uses `clang++` by default (override with `LLVM_CLANGXX` or `--clang++ PATH`) and the `gypp_codegen` frontend. Native backend v1 translates a deliberately small Y++ subset into C, then uses Clang to produce machine code: top-level `dodef` functions, numeric `stash` locals, arithmetic and comparison expressions, function calls, `give`, `stat`, and `ytd::yout` with literal strings or numeric values. `!#entryuse <inout>` is accepted; imported `.hlypp` libraries, classes, loops, conditionals, string variables, and other unsupported constructs are rejected with a diagnostic rather than silently falling back to the interpreter. Use `ylang++` for the full interpreter-supported language while native coverage expands. With `-c`, `gy++` emits a genuine platform-native relocatable `.ysro` object containing compiled machine code. The linker accepts multiple `.ysro` files and links them without embedding or invoking the Y++ interpreter runtime. The `.ysro` format follows the host object format (ELF on Linux, COFF on Windows).
+The `gy++` compiler uses `clang++` by default as its LLVM IR assembler/linker (override with `LLVM_CLANGXX` or `--clang++ PATH`). Its integrated C++ frontend emits LLVM IR directly from Y++ tokens; there is no `gypp_codegen` executable and no generated C source stage. The initial native subset includes: top-level `dodef` functions, numeric `stash` locals, arithmetic and comparison expressions, function calls, `give`, `stat`, and `ytd::yout` with literal strings or numeric values. `!#entryuse <inout>` is accepted; imported `.hlypp` libraries, classes, loops, conditionals, string variables, and other unsupported constructs are rejected with a diagnostic rather than silently falling back to the interpreter. Use `ylang++` for the full interpreter-supported language while native coverage expands. With `-c`, `gy++` emits a genuine platform-native relocatable `.ysro` object containing compiled machine code. The linker accepts multiple `.ysro` files and links them without embedding or invoking the Y++ interpreter runtime. The `.ysro` format follows the host object format (ELF on Linux, COFF on Windows).
 
 CMake:
 
@@ -155,7 +155,7 @@ int main(int argc, char **argv) {
 
 Registered host functions are callable from YXX source like ordinary functions. Supported bridge values are void, number, string, and boolean. String results are copied by the runtime before the callback returns. The bundled CLI registers cpp_add as a working example.
 
-This is a host-function ABI bridge, not a general C++ header parser or automatic binding generator. `gy++` creates a native executable by embedding the selected YXX source and linking the YXX runtime; it does not translate each YXX statement into standalone machine code. General C++ class/object marshalling remains future work.
+This is a host-function ABI bridge, not a general C++ header parser or automatic binding generator. The interpreter continues to use the Y++ runtime; `gy++` is a separate ahead-of-time native compiler that emits LLVM IR for the currently supported source subset. General C++ class/object marshalling remains future work.
 
 ## Library behavior
 
@@ -167,7 +167,7 @@ This is a host-function ABI bridge, not a general C++ header parser or automatic
 - tests/runtime.ysrpp exercises runtime evaluation, recursion, loops, strings, memory, imports, and the C++ host bridge.
 - .github/workflows/build.yml builds with both Make and CMake and runs smoke tests.
 
-YXX is experimental. It does not claim C++ language compatibility, static type checking, a C++ parser, or direct YXX-to-machine-code translation.
+YXX is experimental. It does not claim C++ language compatibility, static type checking, or a C++ parser. Native compiler coverage is still narrower than interpreter coverage; unsupported constructs are rejected until their LLVM lowering is implemented.
 
 
 ## Y++ syntax entries
