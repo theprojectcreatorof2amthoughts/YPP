@@ -37,7 +37,7 @@ typedef struct {
 } Value;
 
 struct Function { char *name; char **params; size_t param_count; Stmt *body; Env *closure; bool dodef; };
-struct Class { char *name; char *parent_name; Stmt *body; };
+struct Class { char *name; char *parent_name; Stmt *body; Env *closure; };
 struct Object { Class *class_type; Env *fields; };
 struct Env { char **names; Value *values; size_t count, capacity; Env *parent; };
 
@@ -783,7 +783,7 @@ static Value *find_value(Env *env, const char *name) {
     return NULL;
 }
 
-static void define_value(Env *env, const char *name, Value value) {
+static Value *find_local_value(Env *env, const char *name) {\n    if (!env) return NULL;\n    for (size_t i = 0; i < env->count; ++i)\n        if (strcmp(env->names[i], name) == 0) return &env->values[i];\n    return NULL;\n}\n\nstatic void define_value(Env *env, const char *name, Value value) {
     for (size_t i = 0; i < env->count; ++i) if (strcmp(env->names[i], name) == 0) { env->values[i] = value; return; }
     if (env->count == env->capacity) {
         env->capacity = env->capacity ? env->capacity * 2 : 8;
@@ -872,11 +872,11 @@ static Value call_function(Expr *expr, Env *env) {
         Object *object = calloc(1, sizeof(*object));
         if (!object) { fputs("out of memory\\n", stderr); exit(2); }
         object->class_type = callee.as.class_type;
-        object->fields = new_env(NULL);
+        object->fields = new_env(object->class_type->closure);
         Value instance = { .kind = V_OBJECT, .as.object = object };
         define_value(object->fields, "this", instance);
         if (!initialize_class(object->class_type, object->fields, env, expr->line)) { free(args); return nil_value(); }
-        Value *constructor = find_value(object->fields, "init");
+        Value *constructor = find_local_value(object->fields, "init");
         if (constructor && constructor->kind == V_FUNCTION) {
             Function *function = constructor->as.function;
             Env *call_env = new_env(function->closure);
@@ -1190,7 +1190,7 @@ static Value evaluate(Expr *expr, Env *env) {
     if (expr->kind == E_MEMBER) {
         Value object = evaluate(expr->as.member.object, env);
         if (object.kind != V_OBJECT) { report_error(expr->line, "member access requires an object instance"); return nil_value(); }
-        Value *member = find_value(object.as.object->fields, expr->as.member.name);
+        Value *member = find_local_value(object.as.object->fields, expr->as.member.name);
         if (!member) { report_error(expr->line, "object has no such member"); return nil_value(); }
         return *member;
     }
@@ -1315,7 +1315,7 @@ static Result execute(Stmt *stmt, Env *env) {
             Value object = evaluate(stmt->as.member_assignment.object, env);
             Value value = evaluate(stmt->as.member_assignment.value, env);
             if (object.kind != V_OBJECT) report_error(stmt->line, "member assignment requires an object instance");
-            else { Value *slot = find_value(object.as.object->fields, stmt->as.member_assignment.name); if (slot) *slot = value; else define_value(object.as.object->fields, stmt->as.member_assignment.name, value); }
+            else { Value *slot = find_local_value(object.as.object->fields, stmt->as.member_assignment.name); if (slot) *slot = value; else define_value(object.as.object->fields, stmt->as.member_assignment.name, value); }
             break;
         }
         case S_ASSIGN: {
@@ -1442,7 +1442,7 @@ static Result execute(Stmt *stmt, Env *env) {
             if (!class_type) { fputs("out of memory\\n", stderr); exit(2); }
             class_type->name = stmt->as.class_decl.name;
             class_type->parent_name = stmt->as.class_decl.parent_name;
-            class_type->body = stmt->as.class_decl.body;
+            class_type->body = stmt->as.class_decl.body;\n            class_type->closure = env;
             define_value(env, class_type->name, (Value){ .kind = V_CLASS, .as.class_type = class_type });
             break;
         }
