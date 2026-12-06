@@ -1,5 +1,5 @@
 ## Adequit imported by the YPP runtime integration test.
 !#inclib %std/math.hlypp%
-dodef quick_square(value)
-    give square(value)
-done
+dodef quick_square(value) {
+    give square(value);
+}
