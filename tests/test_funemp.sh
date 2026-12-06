@@ -8,6 +8,11 @@ output="$(./ylang++ tests/funemp.ysrpp)"
 printf '%s\n' "$output" | grep -qx 'header-ok'
 printf '%s\n' "$output" | grep -qx 'local-ok'
 
+./gy++ tests/funemp.ysrpp -o build/funemp-native
+native_output="$(./build/funemp-native)"
+printf '%s\n' "$native_output" | grep -qx 'header-ok'
+printf '%s\n' "$native_output" | grep -qx 'local-ok'
+
 if ./ylang++ --check tests/invalid_funemp_return.ysrpp >"$tmp" 2>&1; then
     echo "expected a value return from funemp to fail" >&2
     exit 1
