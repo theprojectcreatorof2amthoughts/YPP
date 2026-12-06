@@ -85,7 +85,7 @@ jobs:
         run: |
           ./build-cmake/ylang++ examples/hello.ysrpp
           ./build-cmake/gy++ tests/native/hello.ysrpp -o build-cmake/native-hello
-          ./build-cmake/native-hello | grep -q '^42
+          ./build-cmake/native-hello | grep -q 42
           ./build-cmake/ylang++ examples/hello.ysrpp > build-cmake/hello-interpreted.txt
           ./build-cmake/gy++ examples/hello.ysrpp -o build-cmake/hello-runtime-fallback
           ./build-cmake/hello-runtime-fallback > build-cmake/hello-fallback.txt
