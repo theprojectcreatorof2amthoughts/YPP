@@ -1515,10 +1515,11 @@ static bool run_source(const char *source, const char *path, Env *env) {
         }
         if (!failed && source_depth == 1 && env->parent == NULL && declares_entry_main) {
             Value *entry = find_value(env, "main");
-            if (entry && entry->kind == V_FUNCTION && entry->as.function->dodef) {
+            if (entry && entry->kind == V_FUNCTION &&
+                (entry->as.function->dodef || entry->as.function->funemp)) {
                 Function *function = entry->as.function;
                 if (function->param_count != 0) {
-                    report_error(1, "automatically invoked dodef main() must not declare parameters");
+                    report_error(1, "automatically invoked main() must not declare parameters");
                 } else {
                     Env *call_env = new_env(function->closure);
                     (void)execute_list(function->body, call_env);
