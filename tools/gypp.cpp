@@ -21,9 +21,26 @@
 #include <unistd.h>
 #else
 #include <process.h>
+#include <io.h>
 #endif
 
 namespace {
+bool diagnostic_color_enabled() {
+    const char *no_color = std::getenv("NO_COLOR");
+    if (no_color && *no_color) return false;
+    const char *cli_color = std::getenv("CLICOLOR");
+    if (cli_color && std::string(cli_color) == "0") return false;
+    const char *term = std::getenv("TERM");
+    if (term && std::string(term) == "dumb") return false;
+    const char *force = std::getenv("CLICOLOR_FORCE");
+    if (force && *force && std::string(force) != "0") return true;
+#ifdef _WIN32
+    return _isatty(_fileno(stderr)) != 0;
+#else
+    return isatty(STDERR_FILENO) != 0;
+#endif
+}
+
 struct Value {
     std::string ir;
     bool string_value{false};
@@ -86,7 +103,12 @@ public:
     const std::string& error() const { return error_; }
 
     std::string diagnostic(const std::string& filename, const std::string& source) const {
-        if (error_line_ == 0) return filename + ": error: " + error_;
+        const bool color = diagnostic_color_enabled();
+        const std::string reset = color ? "\033[0m" : "";
+        const std::string location_color = color ? "\033[1;36m" : "";
+        const std::string error_color = color ? "\033[1;31m" : "";
+        if (error_line_ == 0)
+            return location_color + filename + reset + ": " + error_color + "error" + reset + ": " + error_;
 
         const std::size_t line_start = error_offset_ == 0
             ? std::string::npos : source.rfind('\n', error_offset_ - 1);
@@ -127,11 +149,12 @@ public:
 
         const std::string line_number = std::to_string(error_line_);
         std::ostringstream out;
-        out << filename << ':' << error_line_ << ':' << error_column_ << ": error: " << error_ << '\n';
+        out << location_color << filename << ':' << error_line_ << ':' << error_column_ << reset
+            << ": " << error_color << "error" << reset << ": " << error_ << '\n';
         out << std::string(line_number.size() + 1, ' ') << " | " << expand_tabs(source_line) << '\n';
         out << std::string(line_number.size() + 1, ' ') << " | "
-            << std::string(caret_column, ' ') << '^'
-            << std::string(marker_length > 1 ? marker_length - 1 : 0, '~');
+            << std::string(caret_column, ' ') << error_color << '^'
+            << std::string(marker_length > 1 ? marker_length - 1 : 0, '~') << reset;
         return out.str();
     }
 
