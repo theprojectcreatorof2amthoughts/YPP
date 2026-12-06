@@ -6,6 +6,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 #include "file_io.h"
 #include "memory.h"
 #include "embedded_libraries.h"
@@ -94,8 +99,29 @@ static int program_status;
 static const char *active_path = "<input>";
 static const char *active_source_text;
 
+static bool diagnostics_color_enabled(void) {
+    const char *no_color = getenv("NO_COLOR");
+    if (no_color && *no_color) return false;
+    const char *cli_color = getenv("CLICOLOR");
+    if (cli_color && strcmp(cli_color, "0") == 0) return false;
+    const char *term = getenv("TERM");
+    if (term && strcmp(term, "dumb") == 0) return false;
+    const char *force = getenv("CLICOLOR_FORCE");
+    if (force && *force && strcmp(force, "0") != 0) return true;
+#ifdef _WIN32
+    return _isatty(_fileno(stderr)) != 0;
+#else
+    return isatty(fileno(stderr)) != 0;
+#endif
+}
+
 static void report_error_at(int line, int column, const char *message) {
-    fprintf(stderr, "%s:%d: error: %s\n", active_path, line, message);
+    const bool color = diagnostics_color_enabled();
+    const char *reset = color ? "\033[0m" : "";
+    const char *location_color = color ? "\033[1;36m" : "";
+    const char *error_color = color ? "\033[1;31m" : "";
+    fprintf(stderr, "%s%s:%d%s: %serror%s: %s\n",
+            location_color, active_path, line, reset, error_color, reset, message);
     if (active_source_text && line > 0) {
         const char *line_start = active_source_text;
         int current_line = 1;
@@ -108,7 +134,7 @@ static void report_error_at(int line, int column, const char *message) {
             fprintf(stderr, "  %4d | %.*s\n       | ", line, (int)(line_end - line_start), line_start);
             int width = column > 0 ? column - 1 : 0;
             for (int i = 0; i < width; ++i) fputc(line_start[i] == '\t' ? '\t' : ' ', stderr);
-            fputs("^\n", stderr);
+            fprintf(stderr, "%s^%s\n", error_color, reset);
         }
     }
     ++diagnostic_count;
