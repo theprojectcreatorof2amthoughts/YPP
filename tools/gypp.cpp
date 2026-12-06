@@ -67,9 +67,9 @@ public:
                 out << "declare double @" << call.first << "(" << parameterTypes(call.second) << ")\n";
         }
         out << "@.fmt.str = private unnamed_addr constant [4 x i8] c\"%s\\0A\\00\"\n"
-               "@.fmt.num = private unnamed_addr constant [6 x i8] c\"%.15g\\0A\\00\"\n"
+               "@.fmt.num = private unnamed_addr constant [7 x i8] c\"%.15g\\0A\\00\"\n"
                "@.fmt.str.inline = private unnamed_addr constant [3 x i8] c\"%s\\00\"\n"
-               "@.fmt.num.inline = private unnamed_addr constant [5 x i8] c\"%.15g\\00\"\n";
+               "@.fmt.num.inline = private unnamed_addr constant [6 x i8] c\"%.15g\\00\"\n";
         for (std::size_t i=0;i<strings_.size();++i) {
             const std::string escaped=llvmString(strings_[i]);
             out << "@.str." << i << " = private unnamed_addr constant [" << escaped.size() << " x i8] c\"" << escaped << "\"\n";
@@ -247,7 +247,9 @@ private:
         if(match(ypp::TokenKind::LeftParen)) { if(!parseExpression(out,0)) return false; return expect(ypp::TokenKind::RightParen,"expected ')'"); }
         if(check(ypp::TokenKind::Operator)&&(peek().lexeme=="-"||peek().lexeme=="+")) {
             const auto op=advance().lexeme; Value v; if(!parsePrimary(v)||v.string_value) return false;
-            if(op=="-") v.ir=emit("fneg double "+v.ir); out=std::move(v); return true;
+            if(op=="-") v.ir=emit("fneg double "+v.ir);
+            out=std::move(v);
+            return true;
         }
         if(check(ypp::TokenKind::Number)) { auto n=advance().lexeme; if(n.find_first_of(".eE")==std::string::npos) n+=".0"; out={n,false}; return true; }
         if(check(ypp::TokenKind::String)) {
@@ -297,7 +299,9 @@ int run(char* const argv[]) {
     pid_t pid=fork(); if(pid<0) { std::cerr<<"gy++: cannot start "<<argv[0]<<": "<<std::strerror(errno)<<"\n"; return 127; }
     if(pid==0) { execvp(argv[0],argv); std::cerr<<"gy++: cannot execute "<<argv[0]<<": "<<std::strerror(errno)<<"\n"; _exit(127); }
     int status=0; if(waitpid(pid,&status,0)<0) return 127;
-    if(WIFEXITED(status)) return WEXITSTATUS(status); if(WIFSIGNALED(status)) return 128+WTERMSIG(status); return 1;
+    if(WIFEXITED(status)) return WEXITSTATUS(status);
+    if(WIFSIGNALED(status)) return 128+WTERMSIG(status);
+    return 1;
 }
 #else
 int run(char* const argv[]) { auto r=_spawnvp(_P_WAIT,argv[0],const_cast<const char* const*>(argv)); if(r==-1) { std::cerr<<"gy++: cannot execute "<<argv[0]<<": "<<std::strerror(errno)<<"\n"; return 127; } return static_cast<int>(r); }
@@ -306,7 +310,7 @@ int run(char* const argv[]) { auto r=_spawnvp(_P_WAIT,argv[0],const_cast<const c
 
 int main(int argc,char** argv) {
     const char* clang=std::getenv("LLVM_CLANGXX"); if(!clang||!*clang) clang="clang++";
-    std::vector<std::string> inputs,flags; std::string output; bool compileOnly=false,debug=false;
+    std::vector<std::string> inputs,flags; std::string output; bool compileOnly=false;
     for(int i=1;i<argc;++i) {
         std::string a=argv[i];
         if(a=="--help"||a=="-h") {
