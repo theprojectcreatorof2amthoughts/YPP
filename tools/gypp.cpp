@@ -1,0 +1,352 @@
+#include "ypp/lexer.hpp"
+#include "ypp/token.hpp"
+
+#include <algorithm>
+#include <cerrno>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <map>
+#include <set>
+#include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
+#ifndef _WIN32
+#include <sys/wait.h>
+#include <unistd.h>
+#else
+#include <process.h>
+#endif
+
+namespace {
+struct Value {
+    std::string ir;
+    bool string_value{false};
+};
+
+struct Function {
+    std::string name;
+    std::vector<std::string> params;
+    std::string body;
+    bool is_main{false};
+};
+
+class LLVMCompiler {
+public:
+    explicit LLVMCompiler(std::vector<ypp::Token> tokens) : tokens_(std::move(tokens)) {}
+
+    bool compile(std::string& result) {
+        while (!atEnd()) {
+            if (check(ypp::TokenKind::Directive)) {
+                const auto directive = advance();
+                if (directive.lexeme.rfind("!#entryuse <inout>", 0) != 0) {
+                    fail(directive, "native LLVM backend currently supports only !#entryuse <inout>");
+                    return false;
+                }
+                continue;
+            }
+            if (!matchWord("dodef")) {
+                fail(peek(), "expected a top-level dodef function");
+                return false;
+            }
+            if (!parseFunction()) return false;
+        }
+        if (functions_.empty()) { error_ = "no dodef functions were found"; return false; }
+        if (!function_names_.count("main")) { error_ = "native executable requires dodef main()"; return false; }
+
+        std::ostringstream out;
+        out << "; LLVM IR generated directly by gy++ (no C source stage)\n"
+               "source_filename = \"Y++\"\n"
+               "declare i32 @printf(ptr, ...)\n"
+               "declare double @fmod(double, double)\n";
+        for (const auto& call : calls_) {
+            if (!function_names_.count(call.first) && call.first != "fmod")
+                out << "declare double @" << call.first << "(" << parameterTypes(call.second) << ")\n";
+        }
+        out << "@.fmt.str = private unnamed_addr constant [4 x i8] c\"%s\\0A\\00\"\n"
+               "@.fmt.num = private unnamed_addr constant [6 x i8] c\"%.15g\\0A\\00\"\n"
+               "@.fmt.str.inline = private unnamed_addr constant [3 x i8] c\"%s\\00\"\n"
+               "@.fmt.num.inline = private unnamed_addr constant [5 x i8] c\"%.15g\\00\"\n";
+        for (std::size_t i=0;i<strings_.size();++i) {
+            const std::string escaped=llvmString(strings_[i]);
+            out << "@.str." << i << " = private unnamed_addr constant [" << escaped.size() << " x i8] c\"" << escaped << "\"\n";
+        }
+        out << "\n";
+        for (const auto& fn : functions_) out << fn.body << "\n";
+        result=out.str();
+        return true;
+    }
+
+    const std::string& error() const { return error_; }
+
+private:
+    const ypp::Token& peek(std::size_t n=0) const {
+        const auto i=current_+n;
+        return tokens_[i<tokens_.size()?i:tokens_.size()-1];
+    }
+    bool atEnd() const { return peek().kind==ypp::TokenKind::End; }
+    bool check(ypp::TokenKind k) const { return peek().kind==k; }
+    bool checkWord(const char* w) const { return check(ypp::TokenKind::Identifier)&&peek().lexeme==w; }
+    ypp::Token advance() { if(!atEnd()) return tokens_[current_++]; return peek(); }
+    bool match(ypp::TokenKind k) { if(!check(k)) return false; advance(); return true; }
+    bool matchWord(const char* w) { if(!checkWord(w)) return false; advance(); return true; }
+    bool expect(ypp::TokenKind k,const char* msg) { if(match(k)) return true; fail(peek(),msg); return false; }
+    void fail(const ypp::Token& t,const std::string& msg) {
+        if(!error_.empty()) return;
+        std::ostringstream s; s<<"line "<<t.location.line<<", column "<<t.location.column<<": "<<msg; error_=s.str();
+    }
+    static std::string parameterTypes(std::size_t n) {
+        if(!n) return "";
+        std::string s;
+        for(std::size_t i=0;i<n;++i) { if(i) s+=", "; s+="double"; }
+        return s;
+    }
+    static std::string llvmString(const std::string& s) {
+        std::ostringstream o;
+        for(unsigned char c:s) {
+            if(c>=32 && c<=126 && c!='"' && c!='\\') o<<static_cast<char>(c);
+            else { const char* h="0123456789ABCDEF"; o<<'\\'<<h[c>>4]<<h[c&15]; }
+        }
+        o<<"\\00"; return o.str();
+    }
+    std::size_t internString(const std::string& s) {
+        for(std::size_t i=0;i<strings_.size();++i) if(strings_[i]==s) return i;
+        strings_.push_back(s); return strings_.size()-1;
+    }
+    static std::string decodeString(const std::string& token) {
+        std::string out;
+        for(std::size_t i=1;i+1<token.size();++i) {
+            if(token[i]=='\\' && i+2<token.size()) {
+                ++i;
+                switch(token[i]) { case 'n':out+='\n';break; case 'r':out+='\r';break; case 't':out+='\t';break; case '0':out+='\0';break; default:out+=token[i];break; }
+            } else out+=token[i];
+        }
+        return out;
+    }
+    std::string temp() { return "%v"+std::to_string(++temp_id_); }
+    std::string emit(const std::string& instruction) { const auto v=temp(); body_<<"  "<<v<<" = "<<instruction<<"\n"; return v; }
+    bool parseFunction() {
+        if(!check(ypp::TokenKind::Identifier)) { fail(peek(),"expected a function name after dodef"); return false; }
+        Function fn; fn.name=advance().lexeme; fn.is_main=(fn.name=="main");
+        if(function_names_.count(fn.name)) { fail(peek(),"duplicate function '"+fn.name+"'"); return false; }
+        if(!expect(ypp::TokenKind::LeftParen,"expected '(' after function name")) return false;
+        if(!check(ypp::TokenKind::RightParen)) {
+            do {
+                if(!check(ypp::TokenKind::Identifier)) { fail(peek(),"expected parameter name"); return false; }
+                auto p=advance().lexeme;
+                if(std::find(fn.params.begin(),fn.params.end(),p)!=fn.params.end()) { fail(peek(),"duplicate parameter '"+p+"'"); return false; }
+                fn.params.push_back(p);
+            } while(match(ypp::TokenKind::Comma));
+        }
+        if(!expect(ypp::TokenKind::RightParen,"expected ')' after parameters")) return false;
+        if(fn.is_main && !fn.params.empty()) { fail(peek(),"main must not declare parameters"); return false; }
+        if(!expect(ypp::TokenKind::LeftBrace,"expected '{' before function body")) return false;
+        function_names_.insert(fn.name);
+        body_.str(""); body_.clear(); variables_.clear(); terminated_=false; temp_id_=0;
+        body_<<"define "<<(fn.is_main?"i32":"double")<<" @"<<fn.name<<"(";
+        for(std::size_t i=0;i<fn.params.size();++i) { if(i) body_<<", "; body_<<"double %arg"<<i; }
+        body_<<") {\nentry:\n";
+        for(std::size_t i=0;i<fn.params.size();++i) {
+            const auto slot="%slot."+fn.params[i];
+            body_<<"  "<<slot<<" = alloca double\n  store double %arg"<<i<<", ptr "<<slot<<"\n";
+            variables_[fn.params[i]]=slot;
+        }
+        while(!atEnd()&&!check(ypp::TokenKind::RightBrace)) {
+            if(!parseStatement()) return false;
+        }
+        if(!expect(ypp::TokenKind::RightBrace,"expected '}' after function body")) return false;
+        if(!terminated_) body_<<"  ret "<<(fn.is_main?"i32 0":"double 0.0")<<"\n";
+        body_<<"}\n";
+        fn.body=body_.str(); functions_.push_back(std::move(fn)); return true;
+    }
+    bool parseStatement() {
+        if(matchWord("stash")) {
+            if(!check(ypp::TokenKind::Identifier)) { fail(peek(),"expected variable name after stash"); return false; }
+            const auto name=advance().lexeme;
+            if(variables_.count(name)) { fail(peek(),"duplicate local variable '"+name+"'"); return false; }
+            const auto slot="%slot."+name;
+            body_<<"  "<<slot<<" = alloca double\n";
+            std::string value="0.0";
+            if(check(ypp::TokenKind::Operator)&&peek().lexeme=="=") {
+                advance(); Value v; if(!parseExpression(v,0)||v.string_value) { if(error_.empty()) fail(peek(),"native local variables must be numeric"); return false; } value=v.ir;
+            }
+            if(!expect(ypp::TokenKind::Semicolon,"expected ';' after stash declaration")) return false;
+            body_<<"  store double "<<value<<", ptr "<<slot<<"\n"; variables_[name]=slot; return true;
+        }
+        if(matchWord("give")||matchWord("stat")) {
+            const bool status=tokens_[current_-1].lexeme=="stat";
+            Value v; if(!parseExpression(v,0)||v.string_value) { if(error_.empty()) fail(peek(),"return requires a numeric expression"); return false; }
+            if(!expect(ypp::TokenKind::Semicolon,"expected ';' after return")) return false;
+            if(status) { auto n=emit("fptosi double "+v.ir+" to i32"); body_<<"  ret i32 "<<n<<"\n"; }
+            else body_<<"  ret double "<<v.ir<<"\n";
+            terminated_=true; return true;
+        }
+        if(check(ypp::TokenKind::Identifier)&&peek().lexeme=="ytd"&&peek(1).kind==ypp::TokenKind::Colon&&peek(2).kind==ypp::TokenKind::Colon&&peek(3).kind==ypp::TokenKind::Identifier&&peek(3).lexeme=="yout") {
+            advance();advance();advance();advance();
+            if(!check(ypp::TokenKind::Operator)||peek().lexeme!="||") { fail(peek(),"expected '||' after ytd::yout"); return false; }
+            advance(); Value v; if(!parseExpression(v,2)) return false;
+            if(!check(ypp::TokenKind::Operator)||peek().lexeme!="||") { fail(peek(),"expected '||' after yout value"); return false; }
+            advance(); const bool nl=matchWord("finl");
+            if(!expect(ypp::TokenKind::Semicolon,"expected ';' after yout")) return false;
+            if(v.string_value) {
+                const auto fmt=nl?"@.fmt.str":"@.fmt.str.inline";
+                const auto len=nl?4:3;
+                body_<<"  call i32 (ptr, ...) @printf(ptr getelementptr inbounds (["<<len<<" x i8], ptr "<<fmt<<", i32 0, i32 0), ptr "<<v.ir<<")\n";
+            } else {
+                const auto fmt=nl?"@.fmt.num":"@.fmt.num.inline";
+                const auto len=nl?6:5;
+                body_<<"  call i32 (ptr, ...) @printf(ptr getelementptr inbounds (["<<len<<" x i8], ptr "<<fmt<<", i32 0, i32 0), double "<<v.ir<<")\n";
+            }
+            return true;
+        }
+        if(check(ypp::TokenKind::Identifier)&&peek(1).kind==ypp::TokenKind::Operator&&peek(1).lexeme=="=") {
+            const auto name=advance().lexeme; advance();
+            auto it=variables_.find(name); if(it==variables_.end()) { fail(peek(),"assignment to unknown variable '"+name+"'"); return false; }
+            Value v; if(!parseExpression(v,0)||v.string_value) { if(error_.empty()) fail(peek(),"assignment requires numeric expression"); return false; }
+            if(!expect(ypp::TokenKind::Semicolon,"expected ';' after assignment")) return false;
+            body_<<"  store double "<<v.ir<<", ptr "<<it->second<<"\n"; return true;
+        }
+        if(check(ypp::TokenKind::Identifier)) {
+            Value v; if(!parseExpression(v,0)) return false;
+            if(!expect(ypp::TokenKind::Semicolon,"expected ';' after expression")) return false;
+            return true;
+        }
+        fail(peek(),"unsupported native statement (supported: stash, give, stat, ytd::yout, calls)"); return false;
+    }
+    static int precedence(const std::string& op) {
+        if(op=="=="||op=="!="||op=="<"||op==">"||op=="<="||op==">=") return 1;
+        if(op=="+"||op=="-") return 2;
+        if(op=="*"||op=="/"||op=="%") return 3;
+        return -1;
+    }
+    bool parseExpression(Value& result,int minp) {
+        Value lhs; if(!parsePrimary(lhs)) return false;
+        while(check(ypp::TokenKind::Operator)) {
+            const auto op=peek().lexeme; const int p=precedence(op); if(p<minp) break; advance();
+            Value rhs; if(!parseExpression(rhs,p+1)) return false;
+            if(lhs.string_value||rhs.string_value) { fail(peek(),"string concatenation is not yet supported by native backend"); return false; }
+            std::string ins;
+            if(op=="+") ins="fadd";
+            else if(op=="-") ins="fsub";
+            else if(op=="*") ins="fmul";
+            else if(op=="/") ins="fdiv";
+            else if(op=="%") { lhs.ir=emit("call double @fmod(double "+lhs.ir+", double "+rhs.ir+")"); continue; }
+            else {
+                std::string pred=op=="=="?"oeq":op=="!="?"one":op=="<"?"olt":op==">"?"ogt":op=="<="?"ole":"oge";
+                auto cmp=emit("fcmp "+pred+" double "+lhs.ir+", "+rhs.ir);
+                lhs.ir=emit("uitofp i1 "+cmp+" to double"); continue;
+            }
+            lhs.ir=emit(ins+" double "+lhs.ir+", "+rhs.ir);
+        }
+        result=std::move(lhs); return true;
+    }
+    bool parsePrimary(Value& out) {
+        if(match(ypp::TokenKind::LeftParen)) { if(!parseExpression(out,0)) return false; return expect(ypp::TokenKind::RightParen,"expected ')'"); }
+        if(check(ypp::TokenKind::Operator)&&(peek().lexeme=="-"||peek().lexeme=="+")) {
+            const auto op=advance().lexeme; Value v; if(!parsePrimary(v)||v.string_value) return false;
+            if(op=="-") v.ir=emit("fneg double "+v.ir); out=std::move(v); return true;
+        }
+        if(check(ypp::TokenKind::Number)) { out={advance().lexeme,false}; return true; }
+        if(check(ypp::TokenKind::String)) {
+            const auto s=decodeString(advance().lexeme); const auto idx=internString(s);
+            out={"getelementptr inbounds (["+std::to_string(s.size()+1)+" x i8], ptr @.str."+std::to_string(idx)+", i32 0, i32 0)",true}; return true;
+        }
+        if(check(ypp::TokenKind::Identifier)) {
+            const auto name=advance().lexeme;
+            if(name=="true") { out={"1.0",false}; return true; }
+            if(name=="false") { out={"0.0",false}; return true; }
+            if(match(ypp::TokenKind::LeftParen)) {
+                std::vector<Value> args;
+                if(!check(ypp::TokenKind::RightParen)) do {
+                    Value a; if(!parseExpression(a,0)||a.string_value) { if(error_.empty()) fail(peek(),"native function arguments must be numeric"); return false; } args.push_back(a);
+                } while(match(ypp::TokenKind::Comma));
+                if(!expect(ypp::TokenKind::RightParen,"expected ')' after arguments")) return false;
+                auto ins=calls_.emplace(name,args.size()); if(!ins.second&&ins.first->second!=args.size()) { fail(peek(),"inconsistent argument count for '"+name+"'"); return false; }
+                std::ostringstream call; call<<"call double @"<<name<<"(";
+                for(std::size_t i=0;i<args.size();++i) { if(i) call<<", "; call<<"double "<<args[i].ir; }
+                call<<")"; out={emit(call.str()),false}; return true;
+            }
+            auto it=variables_.find(name); if(it==variables_.end()) { fail(peek(),"unknown variable or function '"+name+"'"); return false; }
+            out={emit("load double, ptr "+it->second),false}; return true;
+        }
+        fail(peek(),"expected numeric expression or string literal"); return false;
+    }
+
+    std::vector<ypp::Token> tokens_;
+    std::size_t current_{0},temp_id_{0};
+    std::string error_;
+    std::ostringstream body_;
+    std::map<std::string,std::size_t> calls_;
+    std::set<std::string> function_names_;
+    std::map<std::string,std::string> variables_;
+    std::vector<std::string> strings_;
+    std::vector<Function> functions_;
+    bool terminated_{false};
+};
+
+bool hasExt(const std::string& s,const std::string& e) { return s.size()>=e.size()&&s.compare(s.size()-e.size(),e.size(),e)==0; }
+std::string defaultOutput(const std::string& path) {
+    auto p=path.find_last_of("/\\"); auto base=p==std::string::npos?path:path.substr(p+1);
+    auto d=base.find_last_of('.'); if(d!=std::string::npos&&d!=0) base.resize(d); return base;
+}
+#ifndef _WIN32
+int run(char* const argv[]) {
+    pid_t pid=fork(); if(pid<0) { std::cerr<<"gy++: cannot start "<<argv[0]<<": "<<std::strerror(errno)<<"\n"; return 127; }
+    if(pid==0) { execvp(argv[0],argv); std::cerr<<"gy++: cannot execute "<<argv[0]<<": "<<std::strerror(errno)<<"\n"; _exit(127); }
+    int status=0; if(waitpid(pid,&status,0)<0) return 127;
+    if(WIFEXITED(status)) return WEXITSTATUS(status); if(WIFSIGNALED(status)) return 128+WTERMSIG(status); return 1;
+}
+#else
+int run(char* const argv[]) { auto r=_spawnvp(_P_WAIT,argv[0],const_cast<const char* const*>(argv)); if(r==-1) { std::cerr<<"gy++: cannot execute "<<argv[0]<<": "<<std::strerror(errno)<<"\n"; return 127; } return static_cast<int>(r); }
+#endif
+std::string quoteTemp(const std::string& s) { return s; }
+}
+
+int main(int argc,char** argv) {
+    const char* clang=std::getenv("LLVM_CLANGXX"); if(!clang||!*clang) clang="clang++";
+    std::vector<std::string> inputs,flags; std::string output; bool compileOnly=false,debug=false;
+    for(int i=1;i<argc;++i) {
+        std::string a=argv[i];
+        if(a=="--help"||a=="-h") {
+            std::cout<<"gy++ - Y++ LLVM native compiler\nUsage: gy++ source.ysrpp [-c] [-o output.ysro] [options]\n       gy++ unit.ysro [unit.ysro ...] -o executable\nOptions: --clang++ PATH, -O0..-O3, -Wall, -Wextra, -Wpedantic, -Werror, -g, -c, --help, --version\nThe source backend emits LLVM IR directly; it does not generate C.\n"; return 0;
+        }
+        if(a=="--version") { std::cout<<"gy++ 0.4.0 (integrated LLVM IR backend)\n"; return 0; }
+        if(a=="-o") { if(++i>=argc) { std::cerr<<"gy++: missing output after -o\n"; return 2; } output=argv[i]; }
+        else if(a=="--clang++") { if(++i>=argc) { std::cerr<<"gy++: missing path after --clang++\n"; return 2; } clang=argv[i]; }
+        else if(a=="-c") compileOnly=true;
+        else if(a=="-g"||a=="-Wall"||a=="-Wextra"||a=="-Wpedantic"||a=="-Werror"||a.rfind("-Wno-",0)==0||a.rfind("-Werror=",0)==0||a=="-O0"||a=="-O1"||a=="-O2"||a=="-O3") flags.push_back(a);
+        else if(a.rfind("--xx-optimize=",0)==0) { const auto n=a.substr(14); if(n.size()!=1||n[0]<'0'||n[0]>'3') { std::cerr<<"gy++: invalid optimization "<<a<<"\n"; return 2; } flags.push_back("-O"+n); }
+        else if(a=="--xx-warn-all") flags.push_back("-Wall");
+        else if(a=="--xx-warn-extra") flags.push_back("-Wextra");
+        else if(!a.empty()&&a[0]=='-') { std::cerr<<"gy++: unknown option '"<<a<<"'\n"; return 2; }
+        else inputs.push_back(a);
+    }
+    if(inputs.empty()) { std::cerr<<"gy++: no input files\n"; return 2; }
+    const bool source=hasExt(inputs[0],".ysrpp");
+    if(source&&(inputs.size()!=1||std::any_of(inputs.begin(),inputs.end(),[](const auto& x){return !hasExt(x,".ysrpp");}))) { std::cerr<<"gy++: compile one source file at a time\n"; return 2; }
+    if(compileOnly&&!source) { std::cerr<<"gy++: -c requires one .ysrpp source file\n"; return 2; }
+    if(!source&&std::any_of(inputs.begin(),inputs.end(),[](const auto& x){return !hasExt(x,".ysro");})) { std::cerr<<"gy++: link inputs must be .ysro files\n"; return 2; }
+    if(output.empty()) output=defaultOutput(inputs[0]);
+    if(compileOnly&&!hasExt(output,".ysro")) output+=".ysro";
+    if(!source) {
+        std::vector<std::string> args{clang}; args.insert(args.end(),flags.begin(),flags.end());
+        args.insert(args.end(),inputs.begin(),inputs.end()); args.push_back("-lm"); args.push_back("-o"); args.push_back(output);
+        std::vector<char*> av; for(auto& s:args) av.push_back(s.data()); av.push_back(nullptr); return run(av.data());
+    }
+    std::ifstream in(inputs[0],std::ios::binary); if(!in) { std::cerr<<inputs[0]<<": error: cannot open source file\n"; return 2; }
+    std::string src((std::istreambuf_iterator<char>(in)),{});
+    ypp::Lexer lexer(src); LLVMCompiler compiler(lexer.scan()); std::string ir;
+    if(!compiler.compile(ir)) { std::cerr<<inputs[0]<<": error: "<<compiler.error()<<"\n"; return 1; }
+    const std::string irPath=output+".gypp.ll";
+    { std::ofstream out(irPath,std::ios::binary); if(!out||!(out<<ir)) { std::cerr<<irPath<<": error: cannot write LLVM IR\n"; return 2; } }
+    std::vector<std::string> args{clang,"-x","ir"}; args.insert(args.end(),flags.begin(),flags.end());
+    if(compileOnly) args.push_back("-c");
+    args.push_back(irPath); if(!compileOnly) args.push_back("-lm");
+    args.push_back("-o"); args.push_back(output);
+    std::vector<char*> av; for(auto& s:args) av.push_back(s.data()); av.push_back(nullptr);
+    const int status=run(av.data()); std::remove(irPath.c_str()); return status;
+}

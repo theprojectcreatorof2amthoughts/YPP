@@ -52,12 +52,12 @@ ylang++: $(C_OBJECTS) $(CPP_OBJECTS)
 clean:
 	rm -rf $(BUILD_DIR) ylang++ gy++ gypp_codegen ypp
 
-# Y++ native code generator and compiler driver.
-gypp_codegen: tools/gypp_codegen.cpp src/lexer.cpp include/ypp/lexer.hpp include/ypp/token.hpp
-	$(CXX) $(CXXFLAGS) -Iinclude -o '$@' tools/gypp_codegen.cpp src/lexer.cpp
+# Integrated Y++ native compiler: the frontend emits LLVM IR directly.
+$(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -c $< -o $@
 
-gy++: tools/gypp.c gypp_codegen
-	$(CC) $(CFLAGS) -o '$@' tools/gypp.c
+gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o
+	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(LDFLAGS)
 
 test-native: gy++
 	@mkdir -p $(BUILD_DIR)
