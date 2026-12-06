@@ -21,7 +21,7 @@ all: ylang++ gy++
 help:
 	@echo "YLANG++ build targets:"
 	@echo "  make              Build YLANG++ and the gy++ native compiler"
-	@echo "  make gy++         Build the YPP native compiler driver"
+	@echo "  make gy++         Build the integrated Y++ LLVM native compiler"
 	@echo "  make libraries    Generate the embedded .hlypp library table"
 	@echo "  make clean        Remove generated files and executable"
 $(BUILD_DIR):
