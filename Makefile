@@ -81,7 +81,7 @@ test-diagnostics: gy++
 test-ypp-identity: ylang++
 	@sh tests/test_ypp_identity.sh
 
-test-funemp: ylang++
+test-funemp: ylang++ gy++
 	@sh tests/test_funemp.sh
 
 test-classes: ylang++
