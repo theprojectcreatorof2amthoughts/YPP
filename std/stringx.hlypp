@@ -1,14 +1,14 @@
 ## Extended string helpers built on YPP's byte-oriented string built-ins.
-dodef stringx_left(value, count)
+dodef stringx_left(value, count) {
     give substring(value, 0, clamp(floor(count), 0, length(value)))
-done
+}
 
-dodef stringx_right(value, count)
+dodef stringx_right(value, count) {
     stash amount = clamp(floor(count), 0, length(value))
     give substring(value, length(value) - amount, length(value))
-done
+}
 
-dodef stringx_trim(value)
+dodef stringx_trim(value) {
     stash first = 0
     stash last = length(value)
     repeatwhile first < last both contains(" ", charat(value, first)) execute
@@ -18,9 +18,9 @@ dodef stringx_trim(value)
         last = last - 1
     done
     give substring(value, first, last)
-done
+}
 
-dodef stringx_count(value, needle)
+dodef stringx_count(value, needle) {
     when length(needle) == 0 doit
         give 0
     done
@@ -35,9 +35,9 @@ dodef stringx_count(value, needle)
         done
     done
     give total
-done
+}
 
-dodef stringx_is_palindrome(value)
+dodef stringx_is_palindrome(value) {
     stash normalized = lower(value)
     stash left_index = 0
     stash right_index = length(normalized) - 1
@@ -49,16 +49,16 @@ dodef stringx_is_palindrome(value)
         right_index = right_index - 1
     done
     give yes
-done
+}
 
-dodef stringx_repeat(value, count)
+dodef stringx_repeat(value, count) {
     give repeat(value, max(0, floor(count)))
-done
+}
 
-dodef stringx_reverse(value)
+dodef stringx_reverse(value) {
     give reverse(value)
-done
+}
 
-dodef stringx_contains_any(value, candidates)
+dodef stringx_contains_any(value, candidates) {
     give contains(value, candidates)
-done
+}
