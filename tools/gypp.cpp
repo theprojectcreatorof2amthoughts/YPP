@@ -197,7 +197,7 @@ private:
                 body_<<"  call i32 (ptr, ...) @printf(ptr getelementptr inbounds (["<<len<<" x i8], ptr "<<fmt<<", i32 0, i32 0), ptr "<<v.ir<<")\n";
             } else {
                 const auto fmt=nl?"@.fmt.num":"@.fmt.num.inline";
-                const auto len=nl?6:5;
+                const auto len=nl?7:6;
                 body_<<"  call i32 (ptr, ...) @printf(ptr getelementptr inbounds (["<<len<<" x i8], ptr "<<fmt<<", i32 0, i32 0), double "<<v.ir<<")\n";
             }
             return true;
