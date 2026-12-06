@@ -141,3 +141,10 @@ Every entry-provided operation is qualified with \`ytd::\`.
 - \`!#entryuse <err>\`: enables \`ytd::yerr || message;\` to write to standard error.
 
 Error output does not implicitly set the process exit status. Use \`stat 1;\` explicitly to return failure; \`stat 0;\` returns success.
+
+
+## Modern standard-library headers
+
+Standard `.hlypp` libraries use the same brace-based `dodef` declarations as `.ysrpp` programs. They can also expose object-oriented APIs with `class`, per-instance `stash` fields, `define` constructors and methods, `this`, and method calls. Existing procedural helper functions remain available for compatibility. Examples include `Point2D` and `Circle2D` in `std/geometry.hlypp`, `Vector3D` and `Sphere3D` in `std/geometry3d.hlypp`, `Temperature` in `std/convert.hlypp`, `PhysicsBody` in `std/physics.hlypp`, `SamplePair` in `std/statistics.hlypp`, `MathValue` in `std/math.hlypp`, and `StringBuilder` in `std/strings.hlypp`.
+
+Run `make test-modern-headers` to test these headers through both the interpreter and `gy++`'s LLVM runtime-compatibility path.

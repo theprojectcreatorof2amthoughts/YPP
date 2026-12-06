@@ -1,5 +1,5 @@
 ## Extended mathematics: integer helpers, sequences, interpolation and comparisons.
-dodef mathx_factorial(n)
+dodef mathx_factorial(n) {
     when n < 0 doit
         give void
     done
@@ -7,31 +7,31 @@ dodef mathx_factorial(n)
         give 1
     done
     give n * mathx_factorial(n - 1)
-done
+}
 
-dodef mathx_gcd(a, b)
+dodef mathx_gcd(a, b) {
     when b == 0 doit
         give abs(a)
     done
     give mathx_gcd(b, a % b)
-done
+}
 
-dodef mathx_lcm(a, b)
+dodef mathx_lcm(a, b) {
     when a == 0 both b == 0 doit
         give 0
     done
     give abs((a / mathx_gcd(a, b)) * b)
-done
+}
 
-dodef mathx_is_even(n)
+dodef mathx_is_even(n) {
     give n % 2 == 0
-done
+}
 
-dodef mathx_is_odd(n)
+dodef mathx_is_odd(n) {
     give n % 2 ~= 0
-done
+}
 
-dodef mathx_is_prime(n)
+dodef mathx_is_prime(n) {
     when n < 2 doit
         give no
     done
@@ -49,9 +49,9 @@ dodef mathx_is_prime(n)
         divisor = divisor + 2
     done
     give yes
-done
+}
 
-dodef mathx_fibonacci(index)
+dodef mathx_fibonacci(index) {
     when index < 0 doit
         give void
     done
@@ -65,15 +65,15 @@ dodef mathx_fibonacci(index)
         i = i + 1
     done
     give a
-done
+}
 
-dodef mathx_map_range(value, input_min, input_max, output_min, output_max)
+dodef mathx_map_range(value, input_min, input_max, output_min, output_max) {
     when input_max == input_min doit
         give void
     done
     give output_min + (value - input_min) * (output_max - output_min) / (input_max - input_min)
-done
+}
 
-dodef mathx_approximately(a, b, tolerance)
+dodef mathx_approximately(a, b, tolerance) {
     give abs(a - b) <= abs(tolerance)
-done
+}

@@ -84,4 +84,7 @@ test-ypp-identity: ylang++
 test-classes: ylang++
 	@sh tests/test_classes.sh
 
-.PHONY: test-native test-diagnostics test-ypp-identity test-classes
+test-modern-headers: all
+	@sh tests/test_modern_headers.sh
+
+.PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers
