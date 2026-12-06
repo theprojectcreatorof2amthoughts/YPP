@@ -22,7 +22,7 @@ typedef enum {
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
-typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth; bool header_library; bool current_function_funemp; } Parser;
+typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth; bool header_library; bool current_function_funemp; bool legacy_source; } Parser;
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 typedef struct Function Function;
@@ -554,7 +554,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             bool is_funemp = strcmp(declaration_kind, "funemp") == 0;
             if ((is_dodef || is_funemp) && (p->block_depth != 1 || p->class_depth != 0))
                 report_error(start.line, "dodef and funemp declarations are only allowed at the program's top level");
-            if (!is_dodef && !is_funemp && p->dodef_depth == 0 && p->funemp_depth == 0 && p->class_depth == 0 && !p->header_library)
+            if (!is_dodef && !is_funemp && p->dodef_depth == 0 && p->funemp_depth == 0 && p->class_depth == 0 && !p->header_library && !p->legacy_source)
                 report_error(start.line, "define is only allowed inside a dodef or funemp function, a class body, or a .hlypp header library");
             Token name = *peek(p);
             if (!expect(p, T_NAME, "expected a procedure name")) {
@@ -1499,7 +1499,8 @@ static bool run_source(const char *source, const char *path, Env *env) {
     const char *old_path = active_path; active_path = path;
     size_t path_length = path ? strlen(path) : 0;
     bool is_header_library = path && path_length >= 6 && strcmp(path + path_length - 6, ".hlypp") == 0;
-    Parser parser = { .path = path, .header_library = is_header_library };
+    bool is_legacy_source = path && path_length >= 5 && strcmp(path + path_length - 5, ".ysrc") == 0;
+    Parser parser = { .path = path, .header_library = is_header_library, .legacy_source = is_legacy_source };
     tokenize(&parser, source);
     Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF) report_error(peek(&parser)->line, "unexpected trailing input");
@@ -1639,7 +1640,8 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     active_path = path ? path : "<input>";
     size_t path_length = path ? strlen(path) : 0;
     bool is_header_library = path && path_length >= 6 && strcmp(path + path_length - 6, ".hlypp") == 0;
-    Parser parser = { .path = active_path, .header_library = is_header_library };
+    bool is_legacy_source = path && path_length >= 5 && strcmp(path + path_length - 5, ".ysrc") == 0;
+    Parser parser = { .path = active_path, .header_library = is_header_library, .legacy_source = is_legacy_source };
     tokenize(&parser, source);
     Stmt *program = failed ? NULL : parse_block(&parser, false, false);
     if (!failed && peek(&parser)->kind != T_EOF)
