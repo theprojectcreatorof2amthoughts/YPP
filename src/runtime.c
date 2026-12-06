@@ -22,7 +22,7 @@ typedef enum {
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line; } Token;
-typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth; bool header_library; } Parser;
+typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth; bool header_library; bool current_function_funemp; } Parser;
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 typedef struct Function Function;
@@ -574,14 +574,17 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 }
                 if (is_dodef) ++p->dodef_depth;
                 if (is_funemp) ++p->funemp_depth;
+                bool enclosing_funemp = p->current_function_funemp;
+                p->current_function_funemp = is_funemp;
                 if (match(p, T_LBRACE)) {
                     stmt->as.function.body = parse_block(p, false, true);
                     expect(p, T_RBRACE, "expected '}' after function body");
                 } else {
-                    /* Keep existing Y-family block endings available for dodef bodies. */
+                    /* Keep existing Y-family block endings available for function bodies. */
                     stmt->as.function.body = parse_block(p, false, false);
                     expect_keyword(p, "done");
                 }
+                p->current_function_funemp = enclosing_funemp;
                 if (is_dodef) --p->dodef_depth;
                 if (is_funemp) --p->funemp_depth;
             }
@@ -698,7 +701,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else if (match_keyword(p, "give")) {
             stmt = new_stmt(S_RETURN, start.line);
             if (peek(p)->kind != T_SEMI && !keyword(p, "done") && peek(p)->kind != T_EOF) {
-                if (p->funemp_depth > 0)
+                if (p->current_function_funemp)
                     report_error(start.line, "funemp functions cannot return a value; use 'give;' to return early");
                 stmt->as.returned.value = parse_expression(p, 1);
             }
