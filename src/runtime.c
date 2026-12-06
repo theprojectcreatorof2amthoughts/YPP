@@ -1449,7 +1449,8 @@ static Result execute(Stmt *stmt, Env *env) {
             if (!class_type) { fputs("out of memory\\n", stderr); exit(2); }
             class_type->name = stmt->as.class_decl.name;
             class_type->parent_name = stmt->as.class_decl.parent_name;
-            class_type->body = stmt->as.class_decl.body;\n            class_type->closure = env;
+            class_type->body = stmt->as.class_decl.body;
+            class_type->closure = env;
             define_value(env, class_type->name, (Value){ .kind = V_CLASS, .as.class_type = class_type });
             break;
         }
