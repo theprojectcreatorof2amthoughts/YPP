@@ -1754,6 +1754,7 @@ static bool semantic_check_statements(Stmt *stmt, const SemanticNames *parent, b
                 break;
             case S_FUNCTION: {
                 SemanticNames function_scope = {0};
+                for (size_t i = 0; i < locals.count; ++i) semantic_add(&function_scope, locals.names[i]);
                 if (in_class) semantic_add(&function_scope, "this");
                 for (size_t i = 0; i < stmt->as.function.count; ++i)
                     semantic_add(&function_scope, stmt->as.function.params[i]);
