@@ -45,6 +45,7 @@ typedef enum { E_VALUE, E_VARIABLE, E_UNARY, E_BINARY, E_CALL, E_MEMBER } ExprKi
 struct Expr {
     ExprKind kind;
     int line;
+    int column;
     union {
         Value value;
         char *name;
@@ -464,7 +465,7 @@ static Expr *parse_primary(Parser *p) {
         if (!custom && strcmp(name, "yes") == 0) { Expr *e = new_expr(E_VALUE, token.line); e->as.value.kind = V_BOOL; e->as.value.as.boolean = true; return e; }
         if (!custom && strcmp(name, "no") == 0) { Expr *e = new_expr(E_VALUE, token.line); e->as.value.kind = V_BOOL; e->as.value.as.boolean = false; return e; }
         if (!custom && strcmp(name, "void") == 0) { Expr *e = new_expr(E_VALUE, token.line); e->as.value.kind = V_NIL; return e; }
-        Expr *e = new_expr(E_VARIABLE, token.line); e->as.name = name; return e;
+        Expr *e = new_expr(E_VARIABLE, token.line); e->column = token.column; e->as.name = name; return e;
     }
     if (match(p, T_LPAREN)) {
         Expr *e = parse_expression(p, 1);
@@ -796,6 +797,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 else if (match(p, T_ASSIGN)) {
                     stmt = new_stmt(S_MEMBER_ASSIGN, start.line);
                     stmt->as.member_assignment.object = new_expr(E_VARIABLE, name.line);
+                    stmt->as.member_assignment.object->column = name.column;
                     stmt->as.member_assignment.object->as.name = name.text;
                     stmt->as.member_assignment.name = member.text;
                     stmt->as.member_assignment.value = parse_expression(p, 1);
@@ -1615,6 +1617,201 @@ typedef struct {
     bool filsv;
 } EntryValidationState;
 
+typedef struct {
+    const char **names;
+    size_t count;
+    size_t capacity;
+} SemanticNames;
+
+static SemanticNames semantic_globals;
+
+static void semantic_add(SemanticNames *names, const char *name) {
+    if (!name || !*name) return;
+    for (size_t i = 0; i < names->count; ++i)
+        if (strcmp(names->names[i], name) == 0) return;
+    if (names->count == names->capacity) {
+        size_t capacity = names->capacity ? names->capacity * 2 : 16;
+        const char **grown = realloc(names->names, capacity * sizeof(*grown));
+        if (!grown) { fputs("out of memory\\n", stderr); exit(2); }
+        names->names = grown;
+        names->capacity = capacity;
+    }
+    names->names[names->count++] = name;
+}
+
+static bool semantic_has(const SemanticNames *names, const char *name) {
+    if (!names || !name) return false;
+    for (size_t i = 0; i < names->count; ++i)
+        if (strcmp(names->names[i], name) == 0) return true;
+    return false;
+}
+
+static bool semantic_builtin(const char *name) {
+    static const char *const builtins[] = {
+        "input", "type", "tonumber", "tostring", "length", "abs", "sqrt",
+        "floor", "ceil", "round", "pow", "min", "max", "sin", "cos",
+        "tan", "log", "exp", "sign", "isnumber", "isstring", "isboolean",
+        "isvoid", "upper", "lower", "contains", "startswith", "endswith",
+        "substring", "replace", "repeat", "reverse", "charat", "isfinite",
+        "isnan", "hypot", "atan2", "radians", "degrees", "sum", "average",
+        "clamp", "lerp", "memread", "memwrite", "this"
+    };
+    for (size_t i = 0; i < sizeof(builtins) / sizeof(builtins[0]); ++i)
+        if (strcmp(name, builtins[i]) == 0) return true;
+    return find_native(name) != NULL;
+}
+
+static void semantic_collect_globals(Stmt *stmt) {
+    for (; stmt; stmt = stmt->next) {
+        switch (stmt->kind) {
+            case S_LOCAL: case S_ASSIGN:
+                semantic_add(&semantic_globals, stmt->as.variable.name); break;
+            case S_FUNCTION:
+                semantic_add(&semantic_globals, stmt->as.function.name); break;
+            case S_CLASS:
+                semantic_add(&semantic_globals, stmt->as.class_decl.name); break;
+            case S_MEMORY:
+                semantic_add(&semantic_globals, stmt->as.memory.name); break;
+            case S_STREAM_INPUT:
+                semantic_add(&semantic_globals, stmt->as.stream_input.name); break;
+            default: break;
+        }
+    }
+}
+
+static void semantic_collect_locals(Stmt *stmt, SemanticNames *locals) {
+    for (; stmt; stmt = stmt->next) {
+        switch (stmt->kind) {
+            case S_LOCAL: case S_ASSIGN:
+                semantic_add(locals, stmt->as.variable.name); break;
+            case S_MEMORY:
+                semantic_add(locals, stmt->as.memory.name); break;
+            case S_STREAM_INPUT:
+                semantic_add(locals, stmt->as.stream_input.name); break;
+            case S_FUNCTION:
+                semantic_add(locals, stmt->as.function.name); break;
+            case S_CLASS:
+                semantic_add(locals, stmt->as.class_decl.name); break;
+            case S_IF:
+                semantic_collect_locals(stmt->as.conditional.yes, locals);
+                semantic_collect_locals(stmt->as.conditional.no, locals);
+                break;
+            case S_WHILE:
+                semantic_collect_locals(stmt->as.loop.body, locals);
+                break;
+            default: break;
+        }
+    }
+}
+
+static bool semantic_known(const SemanticNames *locals, const char *name) {
+    return semantic_has(locals, name) || semantic_has(&semantic_globals, name) || semantic_builtin(name);
+}
+
+static bool semantic_check_expr(Expr *expr, const SemanticNames *locals) {
+    if (!expr || failed) return !failed;
+    switch (expr->kind) {
+        case E_VALUE: return true;
+        case E_VARIABLE:
+            if (!semantic_known(locals, expr->as.name)) {
+                char message[256];
+                snprintf(message, sizeof(message), "use of undefined variable '%s'", expr->as.name);
+                report_error_at(expr->line, expr->column, message);
+                return false;
+            }
+            return true;
+        case E_UNARY:
+            return semantic_check_expr(expr->as.unary.right, locals);
+        case E_BINARY:
+            if (strcmp(expr->as.binary.op, "define=") != 0 &&
+                !semantic_check_expr(expr->as.binary.left, locals)) return false;
+            return semantic_check_expr(expr->as.binary.right, locals);
+        case E_CALL:
+            if (!semantic_check_expr(expr->as.call.callee, locals)) return false;
+            for (size_t i = 0; i < expr->as.call.count; ++i)
+                if (!semantic_check_expr(expr->as.call.args[i], locals)) return false;
+            return true;
+        case E_MEMBER:
+            return semantic_check_expr(expr->as.member.object, locals);
+    }
+    return true;
+}
+
+static bool semantic_check_statements(Stmt *stmt, const SemanticNames *parent, bool in_class) {
+    SemanticNames locals = {0};
+    if (parent) for (size_t i = 0; i < parent->count; ++i) semantic_add(&locals, parent->names[i]);
+    semantic_collect_locals(stmt, &locals);
+    if (in_class) semantic_add(&locals, "this");
+
+    for (; stmt && !failed; stmt = stmt->next) {
+        switch (stmt->kind) {
+            case S_LOCAL:
+            case S_ASSIGN:
+                if (!semantic_check_expr(stmt->as.variable.value, &locals)) goto invalid;
+                break;
+            case S_MEMORY:
+                if (!semantic_check_expr(stmt->as.memory.size, &locals)) goto invalid;
+                break;
+            case S_FUNCTION: {
+                SemanticNames function_scope = {0};
+                if (in_class) semantic_add(&function_scope, "this");
+                for (size_t i = 0; i < stmt->as.function.count; ++i)
+                    semantic_add(&function_scope, stmt->as.function.params[i]);
+                semantic_collect_locals(stmt->as.function.body, &function_scope);
+                if (!semantic_check_statements(stmt->as.function.body, &function_scope, in_class)) {
+                    free(function_scope.names);
+                    goto invalid;
+                }
+                free(function_scope.names);
+                break;
+            }
+            case S_CLASS:
+                if (!semantic_check_statements(stmt->as.class_decl.body, &locals, true)) goto invalid;
+                break;
+            case S_EXPR:
+            case S_OUTPUT:
+            case S_ERROR_OUTPUT:
+            case S_STATUS:
+                if (!semantic_check_expr(stmt->as.expression, &locals)) goto invalid;
+                break;
+            case S_RETURN:
+                if (!semantic_check_expr(stmt->as.returned.value, &locals)) goto invalid;
+                break;
+            case S_IF:
+                if (!semantic_check_expr(stmt->as.conditional.condition, &locals) ||
+                    !semantic_check_statements(stmt->as.conditional.yes, &locals, in_class) ||
+                    !semantic_check_statements(stmt->as.conditional.no, &locals, in_class)) goto invalid;
+                break;
+            case S_WHILE:
+                if (!semantic_check_expr(stmt->as.loop.condition, &locals) ||
+                    !semantic_check_statements(stmt->as.loop.body, &locals, in_class)) goto invalid;
+                break;
+            case S_MEMBER_ASSIGN:
+                if (!semantic_check_expr(stmt->as.member_assignment.object, &locals) ||
+                    !semantic_check_expr(stmt->as.member_assignment.value, &locals)) goto invalid;
+                break;
+            case S_STREAM_OUTPUT:
+            case S_STREAM_ERROR:
+                for (size_t i = 0; i < stmt->as.stream_output.count; ++i)
+                    if (!semantic_check_expr(stmt->as.stream_output.values[i], &locals)) goto invalid;
+                break;
+            case S_STREAM_INPUT:
+                if (!semantic_check_expr(stmt->as.stream_input.prompt, &locals)) goto invalid;
+                break;
+            case S_FILE_SAVE:
+                if (!semantic_check_expr(stmt->as.file_save.contents, &locals)) goto invalid;
+                break;
+            default: break;
+        }
+    }
+    free(locals.names);
+    return !failed;
+invalid:
+    free(locals.names);
+    return false;
+}
+
+
 static bool check_source_recursive(const char *source, const char *path, unsigned depth, EntryValidationState *entries);
 
 static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled, EntryValidationState *entries) {
@@ -1743,7 +1940,9 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     if (!failed && peek(&parser)->kind != T_EOF)
         report_error(peek(&parser)->line, "unexpected trailing input");
     bool y_enabled = false;
+    if (!failed) semantic_collect_globals(program);
     bool okay = !failed && diagnostic_count == diagnostics_before && check_statement_imports(program, depth, &y_enabled, entries);
+    if (okay) okay = semantic_check_statements(program, NULL, false);
     active_path = old_path;
     active_source_text = old_source;
     return okay && diagnostic_count == diagnostics_before;
@@ -1761,6 +1960,8 @@ int ypp_runtime_check_file(const char *path) {
     }
     char *source = read_entire_file(path, NULL);
     if (!source) return 1;
+    free(semantic_globals.names);
+    semantic_globals = (SemanticNames){0};
     EntryValidationState entries = { false, false, false };
     bool okay = check_source_recursive(source, path, 0, &entries);
     free(source);
