@@ -1624,6 +1624,7 @@ typedef struct {
 } SemanticNames;
 
 static SemanticNames semantic_globals;
+static bool semantic_allow_external_calls;
 
 static void semantic_add(SemanticNames *names, const char *name) {
     if (!name || !*name) return;
@@ -1727,7 +1728,11 @@ static bool semantic_check_expr(Expr *expr, const SemanticNames *locals) {
                 !semantic_check_expr(expr->as.binary.left, locals)) return false;
             return semantic_check_expr(expr->as.binary.right, locals);
         case E_CALL:
-            if (!semantic_check_expr(expr->as.call.callee, locals)) return false;
+            if (expr->as.call.callee && expr->as.call.callee->kind == E_VARIABLE &&
+                semantic_allow_external_calls && !semantic_known(locals, expr->as.call.callee->as.name)) {
+                /* Separate object compilation may legitimately reference a function
+                   defined in another .ysro; the linker resolves it later. */
+            } else if (!semantic_check_expr(expr->as.call.callee, locals)) return false;
             for (size_t i = 0; i < expr->as.call.count; ++i)
                 if (!semantic_check_expr(expr->as.call.args[i], locals)) return false;
             return true;
@@ -1949,7 +1954,8 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     return okay && diagnostic_count == diagnostics_before;
 }
 
-int ypp_runtime_check_file(const char *path) {
+int ypp_runtime_check_file_ex(const char *path, int allow_external_calls) {
+    semantic_allow_external_calls = allow_external_calls != 0;
     failed = false;
     diagnostic_count = 0;
     active_path = path ? path : "<input>";
@@ -1967,6 +1973,10 @@ int ypp_runtime_check_file(const char *path) {
     bool okay = check_source_recursive(source, path, 0, &entries);
     free(source);
     return (okay && diagnostic_count == 0 && !failed) ? 0 : 1;
+}
+
+int ypp_runtime_check_file(const char *path) {
+    return ypp_runtime_check_file_ex(path, 0);
 }
 
 int ypp_runtime_main(int argc, char **argv) {
