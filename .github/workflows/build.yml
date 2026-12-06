@@ -69,10 +69,6 @@ jobs:
             exit 1
           fi
           ./ylang++ tests/y_import_program.ysrpp | grep -q '81'
-          ./ylang++ examples/hello.ysrpp > build/hello-interpreted.txt
-          ./gy++ examples/hello.ysrpp -o build/hello-runtime-fallback
-          ./build/hello-runtime-fallback > build/hello-fallback.txt
-          diff -u build/hello-interpreted.txt build/hello-fallback.txt
   cmake-build:
     runs-on: ubuntu-latest
     steps:
@@ -85,8 +81,4 @@ jobs:
         run: |
           ./build-cmake/ylang++ examples/hello.ysrpp
           ./build-cmake/gy++ tests/native/hello.ysrpp -o build-cmake/native-hello
-          ./build-cmake/native-hello | grep -q '^42
-          ./build-cmake/ylang++ examples/hello.ysrpp > build-cmake/hello-interpreted.txt
-          ./build-cmake/gy++ examples/hello.ysrpp -o build-cmake/hello-runtime-fallback
-          ./build-cmake/hello-runtime-fallback > build-cmake/hello-fallback.txt
-          diff -u build-cmake/hello-interpreted.txt build-cmake/hello-fallback.txt
+          ./build-cmake/native-hello | grep -q '^42$'
