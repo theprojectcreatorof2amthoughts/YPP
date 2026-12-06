@@ -1,0 +1,3 @@
+define header_helper() {
+    give "header-ok";
+}
