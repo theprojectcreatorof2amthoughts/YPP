@@ -8,6 +8,7 @@ if ./gy++ tests/invalid_undefined_name.ysrpp -o "$output" >"$log" 2>&1; then
     echo "gy++ accepted an undefined function name" >&2
     exit 1
 fi
+cat "$log"
 grep -q "tests/invalid_undefined_name.ysrpp:4: error: use of undefined variable 'mainfunc'" "$log"
 grep -q "|     mainfunc()" "$log"
 grep -q "|     ^" "$log"
