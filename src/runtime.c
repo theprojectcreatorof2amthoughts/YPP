@@ -21,7 +21,7 @@ typedef enum {
     T_LBRACE, T_RBRACE
 } TokenKind;
 
-typedef struct { TokenKind kind; char *text; double number; int line; } Token;
+typedef struct { TokenKind kind; char *text; double number; int line, column; } Token;
 typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth; bool header_library; bool current_function_funemp; bool legacy_source; } Parser;
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
@@ -90,12 +90,32 @@ static bool err_enabled;
 static bool filsv_enabled;
 static int program_status;
 static const char *active_path = "<input>";
+static const char *active_source_text;
 
-static void report_error(int line, const char *message) {
+static void report_error_at(int line, int column, const char *message) {
     fprintf(stderr, "%s:%d: error: %s\n", active_path, line, message);
+    if (active_source_text && line > 0) {
+        const char *line_start = active_source_text;
+        int current_line = 1;
+        while (*line_start && current_line < line) {
+            if (*line_start++ == '\n') ++current_line;
+        }
+        const char *line_end = line_start;
+        while (*line_end && *line_end != '\n' && *line_end != '\r') ++line_end;
+        if (line_end > line_start) {
+            fprintf(stderr, "  %4d | %.*s\n       | ", line, (int)(line_end - line_start), line_start);
+            int width = column > 0 ? column - 1 : 0;
+            for (int i = 0; i < width; ++i) fputc(line_start[i] == '\t' ? '\t' : ' ', stderr);
+            fputs("^\n", stderr);
+        }
+    }
     ++diagnostic_count;
     last_error_line = line;
     if (!collecting_tokens) failed = true;
+}
+
+static void report_error(int line, const char *message) {
+    report_error_at(line, 0, message);
 }
 
 static char *copy_range(const char *start, size_t length) {
@@ -188,17 +208,18 @@ static bool is_name_char(char c) { return isalnum((unsigned char)c) || c == '_';
 
 static void tokenize(Parser *parser, const char *source) {
     const char *cursor = source;
+    const char *line_start = source;
     int line = 1;
     unsigned diagnostics_before = diagnostic_count;
     collecting_tokens = true;
     while (*cursor) {
-        if (*cursor == '\n') { ++line; ++cursor; continue; }
+        if (*cursor == '\n') { ++line; ++cursor; line_start = cursor; continue; }
         if (isspace((unsigned char)*cursor)) { ++cursor; continue; }
         if (cursor[0] == '#' && cursor[1] == '#') {
             while (*cursor && *cursor != '\n') ++cursor;
             continue;
         }
-        Token token = { .line = line };
+        Token token = { .line = line, .column = (int)(cursor - line_start) + 1 };
         if (cursor[0] == '!' && cursor[1] == '$') {
             cursor += 2;
             if (*cursor == '{') {
@@ -537,7 +558,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
     while (peek(p)->kind != T_EOF && (!p->legacy_source || !keyword(p, "done")) &&
            !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) {
         if (!p->legacy_source && (keyword(p, "done") || keyword(p, "doit") || keyword(p, "execute"))) {
-            report_error(peek(p)->line, "legacy block keywords are not valid in modern Y++; use '{' and '}'");
+            report_error_at(peek(p)->line, peek(p)->column, "legacy block keywords are not valid in modern Y++; use '{' and '}'");
             ++p->at;
             continue;
         }
@@ -560,7 +581,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             if ((is_dodef || is_funemp) && (p->block_depth != 1 || p->class_depth != 0))
                 report_error(start.line, "dodef and funemp declarations are only allowed at the program's top level");
             if (!is_dodef && !is_funemp && p->dodef_depth == 0 && p->funemp_depth == 0 && p->class_depth == 0 && !p->header_library && !p->legacy_source)
-                report_error(start.line, "define is only allowed inside a dodef or funemp function, a class body, or a .hlypp header library");
+                report_error_at(start.line, start.column, "define is only allowed inside a dodef or funemp function, a class body, or a .hlypp header library");
             Token name = *peek(p);
             if (!expect(p, T_NAME, "expected a procedure name")) {
                 stmt = NULL;
@@ -588,7 +609,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     stmt->as.function.body = parse_block(p, false, false);
                     expect_keyword(p, "done");
                 } else {
-                    report_error(start.line, "expected '{' before function body; modern Y++ functions require braces");
+                    report_error_at(start.line, start.column, "expected '{' before function body; modern Y++ functions require braces");
                     while (peek(p)->kind != T_EOF) ++p->at;
                 }
                 p->current_function_funemp = enclosing_funemp;
@@ -1535,6 +1556,7 @@ static bool run_source(const char *source, const char *path, Env *env) {
     }
     ++source_depth;
     const char *old_path = active_path; active_path = path;
+    const char *old_source = active_source_text; active_source_text = source;
     size_t path_length = path ? strlen(path) : 0;
     bool is_header_library = path && path_length >= 6 && strcmp(path + path_length - 6, ".hlypp") == 0;
     bool is_legacy_source = path && path_length >= 5 && strcmp(path + path_length - 5, ".ysrc") == 0;
@@ -1567,6 +1589,7 @@ static bool run_source(const char *source, const char *path, Env *env) {
         }
     }
     active_path = old_path;
+    active_source_text = old_source;
     --source_depth;
     return !failed && diagnostic_count == diagnostics_before;
 }
@@ -1675,7 +1698,9 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
         return false;
     }
     const char *old_path = active_path;
+    const char *old_source = active_source_text;
     active_path = path ? path : "<input>";
+    active_source_text = source;
     size_t path_length = path ? strlen(path) : 0;
     bool is_header_library = path && path_length >= 6 && strcmp(path + path_length - 6, ".hlypp") == 0;
     bool is_legacy_source = path && path_length >= 5 && strcmp(path + path_length - 5, ".ysrc") == 0;
@@ -1687,6 +1712,7 @@ static bool check_source_recursive(const char *source, const char *path, unsigne
     bool y_enabled = false;
     bool okay = !failed && diagnostic_count == diagnostics_before && check_statement_imports(program, depth, &y_enabled);
     active_path = old_path;
+    active_source_text = old_source;
     return okay && diagnostic_count == diagnostics_before;
 }
 
