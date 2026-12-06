@@ -783,7 +783,14 @@ static Value *find_value(Env *env, const char *name) {
     return NULL;
 }
 
-static Value *find_local_value(Env *env, const char *name) {\n    if (!env) return NULL;\n    for (size_t i = 0; i < env->count; ++i)\n        if (strcmp(env->names[i], name) == 0) return &env->values[i];\n    return NULL;\n}\n\nstatic void define_value(Env *env, const char *name, Value value) {
+static Value *find_local_value(Env *env, const char *name) {
+    if (!env) return NULL;
+    for (size_t i = 0; i < env->count; ++i)
+        if (strcmp(env->names[i], name) == 0) return &env->values[i];
+    return NULL;
+}
+
+static void define_value(Env *env, const char *name, Value value) {
     for (size_t i = 0; i < env->count; ++i) if (strcmp(env->names[i], name) == 0) { env->values[i] = value; return; }
     if (env->count == env->capacity) {
         env->capacity = env->capacity ? env->capacity * 2 : 8;
