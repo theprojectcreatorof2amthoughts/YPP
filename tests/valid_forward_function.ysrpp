@@ -1,1 +1,11 @@
-5defa133dcc1b315c47e52ac4643a660d1939f34
+!#entryuse <inout>
+
+dodef main() {
+    stash greeting = "forward declaration works";
+    ytd::yout || helper(greeting) || finl;
+    stat 0;
+}
+
+dodef helper(message) {
+    give message;
+}
