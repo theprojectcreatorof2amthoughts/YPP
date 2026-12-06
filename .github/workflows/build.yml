@@ -51,6 +51,8 @@ jobs:
         run: sh tests/test_ytd_entries.sh
       - name: Compile-time entry dependency validation
         run: make test-entry-validation
+      - name: Compile-time undefined-name validation
+        run: make test-undefined-names
       - name: Build a Y_ module and load it from Y++
         run: |
           make -C Y_
