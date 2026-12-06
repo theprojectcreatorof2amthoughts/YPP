@@ -3,6 +3,7 @@ set -eu
 
 GYPP_BIN="$1"
 YLANG_BIN="$2"
+mkdir -p build
 
 expected="$("$YLANG_BIN" examples/hello.ysrpp)"
 "$GYPP_BIN" examples/hello.ysrpp -o build/native-runtime-fallback
