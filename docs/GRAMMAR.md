@@ -39,14 +39,14 @@ dodef function_name(parameter, ...) {
     }
     statements;
 }
-when condition doit
-    statements
-else
-    statements
-done
-repeatwhile condition execute
-    statements
-done
+when condition {
+    statements;
+} else {
+    statements;
+}
+repeatwhile condition {
+    statements;
+}
 funemp function_name(parameter, ...) { ... }
 give [expression]
 escape
@@ -57,7 +57,7 @@ memwrite(!$buffer, index, byte)
 stash value = memread(!$buffer, index)
 ~~~
 
-Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop. Top-level value-returning functions use `dodef`; no-value functions use `funemp`, which behaves like C++ `void`. `funemp` functions may use `give;` to exit early, but `give expression;` is rejected. A `define` helper may only be declared inside a `dodef` or `funemp` function and is local to that function invocation. Class methods and constructors retain `define` inside class bodies. A `.hlypp` header library may also declare `define` helpers at file scope.
+Every function, conditional, loop, and class body in modern `.ysrpp` and `.hlypp` files must use `{` and `}`; brace-free `doit`/`execute`/`done` blocks are syntax errors. The older block form is retained only when loading legacy `.ysrc` modules. Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop. Top-level value-returning functions use `dodef`; no-value functions use `funemp`, which behaves like C++ `void`. `funemp` functions may use `give;` to exit early, but `give expression;` is rejected. A `define` helper may only be declared inside a `dodef` or `funemp` function and is local to that function invocation. Class methods and constructors retain `define` inside class bodies. A `.hlypp` header library may also declare `define` helpers at file scope.
 
 ## Classes and objects
 

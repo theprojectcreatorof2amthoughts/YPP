@@ -24,9 +24,9 @@ dodef logic_in_bounds(value, lower, upper) {
 }
 
 dodef logic_choose(condition, when_true, when_false) {
-    when condition doit
+    when condition {
         give when_true
-    else
+    } else {
         give when_false
-    done
+    }
 }

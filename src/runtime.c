@@ -534,8 +534,13 @@ static Expr *parse_expression(Parser *p, int minimum) {
 static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
     ++p->block_depth;
     Stmt *head = NULL, **tail = &head;
-    while (peek(p)->kind != T_EOF && !keyword(p, "done") &&
+    while (peek(p)->kind != T_EOF && (p->legacy_source || !keyword(p, "done")) &&
            !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) {
+        if (!p->legacy_source && (keyword(p, "done") || keyword(p, "doit") || keyword(p, "execute"))) {
+            report_error(peek(p)->line, "legacy block keywords are not valid in modern Y++; use '{' and '}'");
+            ++p->at;
+            continue;
+        }
         if (match(p, T_SEMI)) continue;
         size_t before = p->at;
         Stmt *stmt = NULL;
@@ -579,10 +584,12 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 if (match(p, T_LBRACE)) {
                     stmt->as.function.body = parse_block(p, false, true);
                     expect(p, T_RBRACE, "expected '}' after function body");
-                } else {
-                    /* Keep existing Y-family block endings available for function bodies. */
+                } else if (p->legacy_source) {
                     stmt->as.function.body = parse_block(p, false, false);
                     expect_keyword(p, "done");
+                } else {
+                    report_error(start.line, "expected '{' before function body; modern Y++ functions require braces");
+                    while (peek(p)->kind != T_EOF) ++p->at;
                 }
                 p->current_function_funemp = enclosing_funemp;
                 if (is_dodef) --p->dodef_depth;
@@ -607,16 +614,37 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else if (match_keyword(p, "when")) {
             stmt = new_stmt(S_IF, start.line);
             stmt->as.conditional.condition = parse_expression(p, 1);
-            expect_keyword(p, "doit");
-            stmt->as.conditional.yes = parse_block(p, true, false);
-            if (match_keyword(p, "else")) stmt->as.conditional.no = parse_block(p, false, false);
-            expect_keyword(p, "done");
+            if (match(p, T_LBRACE)) {
+                stmt->as.conditional.yes = parse_block(p, false, true);
+                expect(p, T_RBRACE, "expected '}' after when block");
+                if (match_keyword(p, "else")) {
+                    expect(p, T_LBRACE, "expected '{' after else");
+                    stmt->as.conditional.no = parse_block(p, false, true);
+                    expect(p, T_RBRACE, "expected '}' after else block");
+                }
+            } else if (p->legacy_source) {
+                expect_keyword(p, "doit");
+                stmt->as.conditional.yes = parse_block(p, true, false);
+                if (match_keyword(p, "else")) stmt->as.conditional.no = parse_block(p, false, false);
+                expect_keyword(p, "done");
+            } else {
+                report_error(start.line, "expected '{' after when condition; use braces instead of doit/done");
+                while (peek(p)->kind != T_EOF) ++p->at;
+            }
         } else if (match_keyword(p, "repeatwhile")) {
             stmt = new_stmt(S_WHILE, start.line);
             stmt->as.loop.condition = parse_expression(p, 1);
-            expect_keyword(p, "execute");
-            stmt->as.loop.body = parse_block(p, false, false);
-            expect_keyword(p, "done");
+            if (match(p, T_LBRACE)) {
+                stmt->as.loop.body = parse_block(p, false, true);
+                expect(p, T_RBRACE, "expected '}' after repeatwhile block");
+            } else if (p->legacy_source) {
+                expect_keyword(p, "execute");
+                stmt->as.loop.body = parse_block(p, false, false);
+                expect_keyword(p, "done");
+            } else {
+                report_error(start.line, "expected '{' after repeatwhile condition; use braces instead of execute/done");
+                while (peek(p)->kind != T_EOF) ++p->at;
+            }
         } else if (match_keyword(p, "stat")) {
             stmt = new_stmt(S_STATUS, start.line);
             stmt->as.expression = parse_expression(p, 1);
@@ -700,7 +728,8 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             stmt->as.directive_path = previous(p)->text;
         } else if (match_keyword(p, "give")) {
             stmt = new_stmt(S_RETURN, start.line);
-            if (peek(p)->kind != T_SEMI && !keyword(p, "done") && peek(p)->kind != T_EOF) {
+            if (peek(p)->kind != T_SEMI && peek(p)->kind != T_RBRACE &&
+                !(p->legacy_source && keyword(p, "done")) && peek(p)->kind != T_EOF) {
                 if (p->current_function_funemp)
                     report_error(start.line, "funemp functions cannot return a value; use 'give;' to return early");
                 stmt->as.returned.value = parse_expression(p, 1);
@@ -764,10 +793,11 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             failed = false;
             if (last_error_line == start.line) {
                 while (peek(p)->kind != T_EOF && peek(p)->line <= start.line &&
-                       !keyword(p, "done") && !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) ++p->at;
+                       !(p->legacy_source && keyword(p, "done")) && !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) ++p->at;
             }
             if (p->at == before && peek(p)->kind != T_EOF &&
-                !keyword(p, "done") && !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) ++p->at;
+                !(p->legacy_source && keyword(p, "done")) &&
+                !(stop_at_else && keyword(p, "else")) && !(stop_at_brace && peek(p)->kind == T_RBRACE)) ++p->at;
             continue;
         }
         match(p, T_SEMI);

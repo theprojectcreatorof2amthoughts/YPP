@@ -1,0 +1,5 @@
+!#libinc "tests/invalid_unbraced_header.hlypp"
+
+dodef main() {
+    stat 0;
+}

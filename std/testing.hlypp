@@ -1,32 +1,32 @@
 ## Lightweight test assertions. Each assertion returns yes/no and reports failures.
 dodef testing_equal(actual, expected, label) {
-    when actual == expected doit
+    when actual == expected {
         give yes
-    done
+    }
     errstate <^ "TEST FAILED: " .. label
     give no
 }
 
 dodef testing_true(value, label) {
-    when value doit
+    when value {
         give yes
-    done
+    }
     errstate <^ "TEST FAILED: " .. label
     give no
 }
 
 dodef testing_false(value, label) {
-    when invert(value) doit
+    when invert(value) {
         give yes
-    done
+    }
     errstate <^ "TEST FAILED: " .. label
     give no
 }
 
 dodef testing_approximately(actual, expected, tolerance, label) {
-    when abs(actual - expected) <= abs(tolerance) doit
+    when abs(actual - expected) <= abs(tolerance) {
         give yes
-    done
+    }
     errstate <^ "TEST FAILED: " .. label
     give no
 }

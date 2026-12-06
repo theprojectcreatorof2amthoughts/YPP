@@ -1,29 +1,29 @@
 ## Statistics helpers for scalar samples and weighted values.
 dodef stats_percentage(part, whole) {
-    when whole == 0 doit
+    when whole == 0 {
         give void;
-    done
+    }
     give (part / whole) * 100;
 }
 dodef stats_percent_change(old_value, new_value) {
-    when old_value == 0 doit
+    when old_value == 0 {
         give void;
-    done
+    }
     give ((new_value - old_value) / abs(old_value)) * 100;
 }
 dodef stats_weighted_mean(value_a, weight_a, value_b, weight_b) {
-    when weight_a + weight_b == 0 doit
+    when weight_a + weight_b == 0 {
         give void;
-    done
+    }
     give (value_a * weight_a + value_b * weight_b) / (weight_a + weight_b);
 }
 dodef stats_midrange(minimum, maximum) {
     give (minimum + maximum) / 2;
 }
 dodef stats_z_score(value, mean_value, standard_deviation) {
-    when standard_deviation == 0 doit
+    when standard_deviation == 0 {
         give void;
-    done
+    }
     give (value - mean_value) / standard_deviation;
 }
 dodef stats_variance_two(a, b) {
