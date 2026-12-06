@@ -464,6 +464,8 @@ int main(int argc,char** argv) {
     }
     std::ifstream in(inputs[0],std::ios::binary); if(!in) { std::cerr<<inputs[0]<<": error: cannot open source file\n"; return 2; }
     std::string src((std::istreambuf_iterator<char>(in)),{});
+    const int validation_status = ypp_runtime_check_file(inputs[0].c_str());
+    if (validation_status != 0) return validation_status;
     ypp::Lexer lexer(src); LLVMCompiler compiler(lexer.scan()); std::string ir;
     bool used_runtime_fallback = false;
     if(!compiler.compile(ir)) {
@@ -471,8 +473,6 @@ int main(int argc,char** argv) {
             std::cerr<<compiler.diagnostic(inputs[0],src)<<"\n";
             return 1;
         }
-        const int validation_status = ypp_runtime_check_file(inputs[0].c_str());
-        if (validation_status != 0) return validation_status;
         ir = runtimeWrapperIR(src, inputs[0]);
         used_runtime_fallback = true;
     }
