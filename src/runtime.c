@@ -1630,19 +1630,19 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled,
 
     for (; stmt && !failed; stmt = stmt->next) {
         if (stmt->kind == S_STREAM_OUTPUT && !entries->inout) {
-            report_error(stmt->line, "ytd::yout requires !#entryuse <inout>");
+            report_error_at(stmt->line, stmt->column, "ytd::yout requires !#entryuse <inout>");
             return false;
         }
         if (stmt->kind == S_STREAM_INPUT && !entries->inout) {
-            report_error(stmt->line, "yin requires !#entryuse <inout>");
+            report_error_at(stmt->line, stmt->column, "yin requires !#entryuse <inout>");
             return false;
         }
         if (stmt->kind == S_STREAM_ERROR && !entries->err) {
-            report_error(stmt->line, "ytd::yerr requires !#entryuse <err>");
+            report_error_at(stmt->line, stmt->column, "ytd::yerr requires !#entryuse <err>");
             return false;
         }
         if (stmt->kind == S_FILE_SAVE && !entries->filsv) {
-            report_error(stmt->line, "ytd::filsv requires !#entryuse <filsv>");
+            report_error_at(stmt->line, stmt->column, "ytd::filsv requires !#entryuse <filsv>");
             return false;
         }
         if (stmt->kind == S_INCLUDE) {
