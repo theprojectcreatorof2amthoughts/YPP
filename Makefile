@@ -50,7 +50,7 @@ $(BUILD_DIR)/parser.o: src/parser.cpp include/ypp/parser.hpp include/ypp/ast.hpp
 ylang++: $(C_OBJECTS) $(CPP_OBJECTS)
 	$(CXX) -o $@ $(C_OBJECTS) $(CPP_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
 clean:
-	rm -rf $(BUILD_DIR) ylang++ gy++ gypp_codegen ypp
+	rm -rf $(BUILD_DIR) ylang++ gy++ ypp
 
 # Integrated Y++ native compiler: the frontend emits LLVM IR directly.
 $(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp | $(BUILD_DIR)

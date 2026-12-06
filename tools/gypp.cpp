@@ -56,7 +56,6 @@ public:
             if (!parseFunction()) return false;
         }
         if (functions_.empty()) { error_ = "no dodef functions were found"; return false; }
-        if (!function_names_.count("main")) { error_ = "native executable requires dodef main()"; return false; }
 
         std::ostringstream out;
         out << "; LLVM IR generated directly by gy++ (no C source stage)\n"
@@ -250,7 +249,7 @@ private:
             const auto op=advance().lexeme; Value v; if(!parsePrimary(v)||v.string_value) return false;
             if(op=="-") v.ir=emit("fneg double "+v.ir); out=std::move(v); return true;
         }
-        if(check(ypp::TokenKind::Number)) { out={advance().lexeme,false}; return true; }
+        if(check(ypp::TokenKind::Number)) { auto n=advance().lexeme; if(n.find_first_of(".eE")==std::string::npos) n+=".0"; out={n,false}; return true; }
         if(check(ypp::TokenKind::String)) {
             const auto s=decodeString(advance().lexeme); const auto idx=internString(s);
             out={"getelementptr inbounds (["+std::to_string(s.size()+1)+" x i8], ptr @.str."+std::to_string(idx)+", i32 0, i32 0)",true}; return true;
@@ -303,7 +302,6 @@ int run(char* const argv[]) {
 #else
 int run(char* const argv[]) { auto r=_spawnvp(_P_WAIT,argv[0],const_cast<const char* const*>(argv)); if(r==-1) { std::cerr<<"gy++: cannot execute "<<argv[0]<<": "<<std::strerror(errno)<<"\n"; return 127; } return static_cast<int>(r); }
 #endif
-std::string quoteTemp(const std::string& s) { return s; }
 }
 
 int main(int argc,char** argv) {
