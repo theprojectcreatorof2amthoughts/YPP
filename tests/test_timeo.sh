@@ -9,9 +9,9 @@ cat >"$tmp/timeo.ysrpp" <<'EOF'
 !#entryuse <inout>
 
 funemp pausebriefly() {
-    ytd::yout || "before";
+    ytd::yout || "before" || finl;
     ytd::timeo || 1;
-    ytd::yout || "after";
+    ytd::yout || "after" || finl;
 }
 
 dodef main() {
