@@ -1183,7 +1183,7 @@ static Value evaluate(Expr *expr, Env *env) {
     if (expr->kind == E_VALUE) return expr->as.value;
     if (expr->kind == E_VARIABLE) {
         Value *value = find_value(env, expr->as.name);
-        if (!value) { report_error(expr->line, "use of an undefined variable"); return nil_value(); }
+        if (!value) { char message[256]; snprintf(message, sizeof(message), "use of undefined variable '%s'", expr->as.name); report_error(expr->line, message); return nil_value(); }
         return *value;
     }
     if (expr->kind == E_CALL) return call_function(expr, env);
