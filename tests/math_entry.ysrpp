@@ -1,0 +1,11 @@
+!#entryuse <inout>
+!#entryuse <math>
+
+dodef main() {
+    ytd::yout || math_distance2d(0, 0, 3, 4) || finl;
+    ytd::yout || math_slope(1, 2, 3, 6) || finl;
+    ytd::yout || math_quadratic_root_plus(1, -3, 2) || finl;
+    ytd::yout || math_triangle_area(10, 4) || finl;
+    ytd::yout || math_clamp(12, 0, 10) || finl;
+    stat 0;
+}

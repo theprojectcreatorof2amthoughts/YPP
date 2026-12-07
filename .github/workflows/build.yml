@@ -47,6 +47,8 @@ jobs:
         run: sh tests/test_lineread.sh
       - name: Y++ standard entry package test
         run: sh tests/test_entryuse.sh
+      - name: Expanded Y++ math entry test
+        run: make test-math-entry
       - name: Y++ ytd syntax entries test
         run: sh tests/test_ytd_entries.sh
       - name: Compile-time entry dependency validation

@@ -1,9 +1,147 @@
-## Y++ math helpers. Header functions use the modern brace-based declaration syntax.
+## Y++ mathematics entry: scalar math, algebra, logic, geometry and numerical helpers.
+## Angles passed to sin/cos/tan are radians unless explicitly converted.
 dodef square(value) {
     give value * value;
 }
 dodef cube(value) {
     give value * value * value;
+}
+dodef math_pi() {
+    give 3.141592653589793;
+}
+dodef math_tau() {
+    give 6.283185307179586;
+}
+dodef math_e() {
+    give 2.718281828459045;
+}
+dodef math_clamp(value, minimum, maximum) {
+    when minimum > maximum {
+        give void;
+    }
+    when value < minimum {
+        give minimum;
+    }
+    when value > maximum {
+        give maximum;
+    }
+    give value;
+}
+dodef math_lerp(start_value, end_value, amount) {
+    give start_value + (end_value - start_value) * amount;
+}
+dodef math_inverse_lerp(start_value, end_value, value) {
+    when start_value == end_value {
+        give void;
+    }
+    give (value - start_value) / (end_value - start_value);
+}
+dodef math_map(value, input_min, input_max, output_min, output_max) {
+    when input_min == input_max {
+        give void;
+    }
+    give math_lerp(output_min, output_max, math_inverse_lerp(input_min, input_max, value));
+}
+dodef math_radians(degree_value) {
+    give radians(degree_value);
+}
+dodef math_degrees(radian_value) {
+    give degrees(radian_value);
+}
+dodef math_distance2d(x1, y1, x2, y2) {
+    give hypot(x2 - x1, y2 - y1);
+}
+dodef math_distance3d(x1, y1, z1, x2, y2, z2) {
+    give sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2);
+}
+dodef math_midpoint_x(x1, x2) {
+    give (x1 + x2) / 2;
+}
+dodef math_midpoint_y(y1, y2) {
+    give (y1 + y2) / 2;
+}
+dodef math_slope(x1, y1, x2, y2) {
+    when x2 == x1 {
+        give void;
+    }
+    give (y2 - y1) / (x2 - x1);
+}
+dodef math_line_y(slope, intercept, x) {
+    give slope * x + intercept;
+}
+dodef math_line_intercept(x, y, slope) {
+    give y - slope * x;
+}
+dodef math_circle_area(radius) {
+    give math_pi() * radius ** 2;
+}
+dodef math_circle_circumference(radius) {
+    give math_tau() * radius;
+}
+dodef math_triangle_area(base, height) {
+    give (base * height) / 2;
+}
+dodef math_rectangle_area(width, height) {
+    give width * height;
+}
+dodef math_rectangle_perimeter(width, height) {
+    give 2 * (width + height);
+}
+dodef math_trapezoid_area(base_a, base_b, height) {
+    give ((base_a + base_b) * height) / 2;
+}
+dodef math_percent(part, whole) {
+    when whole == 0 {
+        give void;
+    }
+    give (part / whole) * 100;
+}
+dodef math_percent_change(old_value, new_value) {
+    when old_value == 0 {
+        give void;
+    }
+    give ((new_value - old_value) / abs(old_value)) * 100;
+}
+dodef math_quadratic_discriminant(a, b, c) {
+    give b ** 2 - 4 * a * c;
+}
+dodef math_quadratic_root_plus(a, b, c) {
+    when a == 0 {
+        give void;
+    }
+    stash discriminant = math_quadratic_discriminant(a, b, c);
+    when discriminant < 0 {
+        give void;
+    }
+    give (-b + sqrt(discriminant)) / (2 * a);
+}
+dodef math_quadratic_root_minus(a, b, c) {
+    when a == 0 {
+        give void;
+    }
+    stash discriminant = math_quadratic_discriminant(a, b, c);
+    when discriminant < 0 {
+        give void;
+    }
+    give (-b - sqrt(discriminant)) / (2 * a);
+}
+dodef math_polynomial2(a, b, c, x) {
+    give a * x ** 2 + b * x + c;
+}
+dodef math_implies(left, right) {
+    give (invert left) either right;
+}
+dodef math_equivalent(left, right) {
+    give left == right;
+}
+dodef math_xor(left, right) {
+    give (left both (invert right)) either ((invert left) both right);
+}
+dodef math_nand(left, right) {
+    give invert (left both right);
+}
+dodef math_nor(left, right) {
+    give invert (left either right);
 }
 ## Object-oriented numeric value.
 class MathValue {
@@ -19,5 +157,8 @@ class MathValue {
     }
     define absolute() {
         give abs(this.value);
+    }
+    define clamp(minimum, maximum) {
+        give math_clamp(this.value, minimum, maximum);
     }
 };
