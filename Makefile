@@ -10,7 +10,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple FORCE
+.PHONY: all clean libraries help test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple test-math-entry FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -106,3 +106,7 @@ test-target-triple: gy++
 	@sh tests/test_target_triple.sh
 
 .PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple
+
+.PHONY: test-math-entry
+test-math-entry: all
+	@sh tests/test_math_entry.sh
