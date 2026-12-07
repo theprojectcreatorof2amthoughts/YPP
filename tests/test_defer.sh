@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-expected=$(printf 'body\nsecond\nfirst')
+expected=$(printf 'constructing\nconstructor\nbody\nsecond\nfirst\nmain')
 interpreted=$("$root/ylang++" "$root/tests/defer.ysrpp")
 if [ "$interpreted" != "$expected" ]; then
     printf 'defer interpreter output mismatch\nexpected:\n%s\nactual:\n%s\n' "$expected" "$interpreted" >&2
