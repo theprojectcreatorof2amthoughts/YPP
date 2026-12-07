@@ -30,7 +30,7 @@ typedef enum {
 } TokenKind;
 
 typedef struct { TokenKind kind; char *text; double number; int line, column; } Token;
-typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth; bool header_library; bool current_function_funemp; bool legacy_source; } Parser;
+typedef struct { Token *items; size_t count, capacity, at; const char *path; unsigned block_depth, dodef_depth, funemp_depth, class_depth, function_depth; bool header_library; bool current_function_funemp; bool legacy_source; } Parser;
 typedef struct Expr Expr;
 typedef struct Stmt Stmt;
 typedef struct Function Function;
@@ -47,7 +47,7 @@ typedef struct {
 struct Function { char *name; char **params; size_t param_count; Stmt *body; Env *closure; bool dodef; bool funemp; };
 struct Class { char *name; char *parent_name; Stmt *body; Env *closure; };
 struct Object { Class *class_type; Env *fields; };
-struct Env { char **names; Value *values; size_t count, capacity; Env *parent; };
+struct Env { char **names; Value *values; size_t count, capacity; Env *parent; Expr **deferred; size_t deferred_count, deferred_capacity; };
 
 typedef enum { E_VALUE, E_VARIABLE, E_UNARY, E_BINARY, E_CALL, E_MEMBER } ExprKind;
 struct Expr {
@@ -66,7 +66,7 @@ struct Expr {
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_ERROR, S_STREAM_INPUT, S_FILE_SAVE, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN, S_TIMEO } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_ERROR, S_STREAM_INPUT, S_FILE_SAVE, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN, S_TIMEO, S_DEFER } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -630,6 +630,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     } while (match(p, T_COMMA));
                     expect(p, T_RPAREN, "expected ')' after parameters");
                 }
+                ++p->function_depth;
                 if (is_dodef) ++p->dodef_depth;
                 if (is_funemp) ++p->funemp_depth;
                 bool enclosing_funemp = p->current_function_funemp;
@@ -645,6 +646,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                     while (peek(p)->kind != T_EOF) ++p->at;
                 }
                 p->current_function_funemp = enclosing_funemp;
+                --p->function_depth;
                 if (is_dodef) --p->dodef_depth;
                 if (is_funemp) --p->funemp_depth;
             }
@@ -784,6 +786,11 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else if (match(p, T_ENTRYUSE)) {
             stmt = new_stmt(S_ENTRYUSE, start.line);
             stmt->as.directive_path = previous(p)->text;
+        } else if (match_keyword(p, "defer")) {
+            stmt = new_stmt(S_DEFER, start.line);
+            if (p->function_depth == 0)
+                report_error_at(start.line, start.column, "defer is only valid inside a function or class method");
+            stmt->as.expression = parse_expression(p, 1);
         } else if (match_keyword(p, "give")) {
             stmt = new_stmt(S_RETURN, start.line);
             if (peek(p)->kind != T_SEMI && peek(p)->kind != T_RBRACE &&
@@ -965,6 +972,22 @@ static bool initialize_class(Class *class_type, Env *fields, Env *lookup, int li
     return !failed && !result.returned && !result.broke;
 }
 
+static void run_deferred(Env *env) {
+    while (env && env->deferred_count > 0) {
+        Expr *expression = env->deferred[--env->deferred_count];
+        bool previous_failure = failed;
+        failed = false;
+        (void)evaluate(expression, env);
+        bool cleanup_failure = failed;
+        failed = previous_failure || cleanup_failure;
+    }
+    if (env) {
+        free(env->deferred);
+        env->deferred = NULL;
+        env->deferred_capacity = 0;
+    }
+}
+
 static Value call_function(Expr *expr, Env *env) {
     bool builtin = false;
     if (expr->as.call.callee->kind == E_VARIABLE) {
@@ -989,6 +1012,7 @@ static Value call_function(Expr *expr, Env *env) {
             for (size_t i = 0; i < function->param_count; ++i)
                 define_value(call_env, function->params[i], i < expr->as.call.count ? args[i] : nil_value());
             (void)execute_list(function->body, call_env);
+            run_deferred(call_env);
         } else if (expr->as.call.count != 0) {
             report_error(expr->line, "class has no init constructor but arguments were supplied");
         }
@@ -1001,6 +1025,7 @@ static Value call_function(Expr *expr, Env *env) {
         for (size_t i = 0; i < function->param_count; ++i)
             define_value(call_env, function->params[i], i < expr->as.call.count ? args[i] : nil_value());
         Result result = execute_list(function->body, call_env);
+        run_deferred(call_env);
         free(args);
         return result.returned ? result.value : nil_value();
     }
@@ -1584,6 +1609,16 @@ static Result execute(Stmt *stmt, Env *env) {
             Value value = { .kind = V_FUNCTION, .as.function = function };
             define_value(env, function->name, value); break;
         }
+        case S_DEFER:
+            if (env->deferred_count == env->deferred_capacity) {
+                size_t capacity = env->deferred_capacity ? env->deferred_capacity * 2 : 4;
+                Expr **grown = realloc(env->deferred, capacity * sizeof(*grown));
+                if (!grown) { report_error(stmt->line, "unable to register deferred cleanup"); break; }
+                env->deferred = grown;
+                env->deferred_capacity = capacity;
+            }
+            env->deferred[env->deferred_count++] = stmt->as.expression;
+            break;
         case S_RETURN: return (Result){ .returned = true, .value = stmt->as.returned.value ? evaluate(stmt->as.returned.value, env) : nil_value() };
         case S_BREAK: return (Result){ .broke = true };
         case S_IF: return execute_list(truthy(evaluate(stmt->as.conditional.condition, env)) ? stmt->as.conditional.yes : stmt->as.conditional.no, env);
@@ -1646,6 +1681,7 @@ static bool run_source(const char *source, const char *path, Env *env) {
                 } else {
                     Env *call_env = new_env(function->closure);
                     (void)execute_list(function->body, call_env);
+                    run_deferred(call_env);
                 }
             }
         }
@@ -1835,6 +1871,7 @@ static bool semantic_check_statements(Stmt *stmt, const SemanticNames *parent, b
             case S_CLASS:
                 if (!semantic_check_statements(stmt->as.class_decl.body, &locals, true)) goto invalid;
                 break;
+            case S_DEFER:
             case S_EXPR:
             case S_OUTPUT:
             case S_ERROR_OUTPUT:

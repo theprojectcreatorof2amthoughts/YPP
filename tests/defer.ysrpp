@@ -1,0 +1,17 @@
+!#entryuse <inout>
+
+funemp cleanup(label) {
+    ytd::yout || label || finl;
+}
+
+funemp work() {
+    defer cleanup("first");
+    defer cleanup("second");
+    ytd::yout || "body" || finl;
+    give;
+}
+
+dodef main() {
+    work();
+    stat 0;
+}

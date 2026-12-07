@@ -55,6 +55,8 @@ jobs:
         run: make test-undefined-names
       - name: Y++ timeo entry test
         run: make test-timeo
+      - name: Y++ deferred cleanup test
+        run: make test-defer
       - name: LLVM target triple consistency test
         run: make test-target-triple
       - name: Build a Y_ module and load it from Y++

@@ -1,0 +1,5 @@
+funemp cleanup() {
+    give;
+}
+
+defer cleanup();
