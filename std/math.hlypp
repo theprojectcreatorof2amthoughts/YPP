@@ -129,19 +129,19 @@ dodef math_polynomial2(a, b, c, x) {
     give a * x ** 2 + b * x + c;
 }
 dodef math_implies(left, right) {
-    give (not left) or right;
+    give (invert left) either right;
 }
 dodef math_equivalent(left, right) {
     give left == right;
 }
 dodef math_xor(left, right) {
-    give (left and (not right)) or ((not left) and right);
+    give (left both (invert right)) either ((invert left) both right);
 }
 dodef math_nand(left, right) {
-    give not (left and right);
+    give invert (left both right);
 }
 dodef math_nor(left, right) {
-    give not (left or right);
+    give invert (left either right);
 }
 ## Object-oriented numeric value.
 class MathValue {
