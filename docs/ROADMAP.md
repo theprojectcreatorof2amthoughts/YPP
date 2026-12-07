@@ -11,6 +11,7 @@ YPP is a hybrid C/C++ implementation. The interpreter semantics are ported from 
 | Tree-walk execution and expression evaluation | Implemented |
 | Values and nested environments | Implemented |
 | Functions, recursion, closures, give | Implemented |
+| Function-scope deferred cleanup (`defer`, LIFO) | Implemented |
 | when / doit / else / done | Implemented |
 | repeatwhile / execute / done, escape | Implemented |
 | writescrn >^, errstate <^ | Implemented |
