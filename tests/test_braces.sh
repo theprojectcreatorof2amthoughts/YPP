@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
 
 ./ylang++ --check tests/braces.ysrpp
 output="$(./ylang++ tests/braces.ysrpp)"
