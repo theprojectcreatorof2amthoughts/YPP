@@ -8,6 +8,7 @@ warning_output="build/unused-variable-warning.txt"
 quiet_output="build/unused-variable-quiet.txt"
 
 cat > "$source_file" <<'YPP'
+!#entryuse <inout>
 dodef main() {
     stash unused_value = 10;
     stash used_value = 20;

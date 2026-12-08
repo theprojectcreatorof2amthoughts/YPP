@@ -455,6 +455,13 @@ void emitUnusedVariableWarnings(const std::string& filename,
 
     for (const auto& function : functions) {
         for (std::size_t i = function.begin; i + 1 < function.end; ++i) {
+            const bool belongs_to_nested_function = std::any_of(
+                functions.begin(), functions.end(), [&](const FunctionRange& other) {
+                    return other.begin >= function.begin && other.end <= function.end &&
+                           (other.begin != function.begin || other.end != function.end) &&
+                           i >= other.begin && i < other.end;
+                });
+            if (belongs_to_nested_function) continue;
             if (tokens[i].kind != ypp::TokenKind::Identifier ||
                 (tokens[i].lexeme != "stash" && tokens[i].lexeme != "num" &&
                  tokens[i].lexeme != "dec") ||
