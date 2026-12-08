@@ -272,7 +272,8 @@ private:
         }
         if(check(ypp::TokenKind::Identifier) &&
            (peek().lexeme=="when" || peek().lexeme=="else" || peek().lexeme=="repeatwhile" ||
-            peek().lexeme=="lpdo" || peek().lexeme=="define" || peek().lexeme=="funemp" ||
+            peek().lexeme=="lpdo" || peek().lexeme=="num" || peek().lexeme=="dec" ||
+            peek().lexeme=="define" || peek().lexeme=="funemp" ||
             peek().lexeme=="class" || peek().lexeme=="defer" || peek().lexeme=="escape")) {
             runtime_fallback_required_ = true;
             fail(peek(),"statement requires the full Y++ runtime");

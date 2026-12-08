@@ -599,9 +599,12 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         size_t before = p->at;
         Stmt *stmt = NULL;
         Token start = *peek(p);
-        if (match_keyword(p, "stash")) {
+        if (match_keyword(p, "stash") || match_keyword(p, "num") || match_keyword(p, "dec")) {
+            const char *declaration_type = previous(p)->text;
             if (!match(p, T_NAME) && !match(p, T_CUSTOM)) {
-                report_error(peek(p)->line, "expected a variable name after stash");
+                char message[96];
+                snprintf(message, sizeof(message), "expected a variable name after %s", declaration_type);
+                report_error(peek(p)->line, message);
             } else {
                 Token name = *previous(p);
                 stmt = new_stmt(S_LOCAL, start.line); stmt->as.variable.name = name.text;
@@ -709,7 +712,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
         } else if (match_keyword(p, "lpdo")) {
             stmt = new_stmt(S_LPDO, start.line);
             expect(p, T_LPAREN, "expected '(' after lpdo");
-            bool declares_loop_variable = match_keyword(p, "stash");
+            bool declares_loop_variable = match_keyword(p, "stash") || match_keyword(p, "num") || match_keyword(p, "dec");
             Token init_name = *peek(p);
             if (!expect(p, T_NAME, "expected a loop variable in lpdo initializer")) {
                 stmt = NULL;
