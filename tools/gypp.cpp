@@ -653,7 +653,10 @@ int main(int argc,char** argv) {
             std::cout<<"gy++ - Y++ LLVM native compiler\nUsage: gy++ source.ysrpp [-c] [-o output.ysro] [options]\n       gy++ unit.ysro [unit.ysro ...] -o executable\nOptions: --clang++ PATH, --color=auto|always|never, -O0..-O3, -Wall, -Wextra, -Wpedantic, -Werror, -g, -c, --help, --version\nThe source backend emits LLVM IR directly; it does not generate C.\n"; return 0;
         }
         if(a=="--version") { std::cout<<"gy++ 0.4.0 (integrated LLVM IR backend)\n"; return 0; }
-        if(a=="-o") { if(++i>=argc) { std::cerr<<"gy++: missing output after -o\n"; return 2; } output=argv[i]; }
+        if(a=="--color=always") color_mode = ColorMode::Always;
+        else if(a=="--color=never") color_mode = ColorMode::Never;
+        else if(a=="--color=auto") color_mode = ColorMode::Auto;
+        else if(a=="-o") { if(++i>=argc) { std::cerr<<"gy++: missing output after -o\n"; return 2; } output=argv[i]; }
         else if(a=="--clang++") { if(++i>=argc) { std::cerr<<"gy++: missing path after --clang++\n"; return 2; } clang=argv[i]; }
         else if(a=="-c") compileOnly=true;
         else if(a=="-g"||a=="-Wall"||a=="-Wextra"||a=="-Wpedantic"||a=="-Werror"||a.rfind("-Wno-",0)==0||a.rfind("-Werror=",0)==0||a=="-O0"||a=="-O1"||a=="-O2"||a=="-O3") { flags.push_back(a); if(a=="-Wall") warn_all=true; }
