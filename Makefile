@@ -64,6 +64,12 @@ $(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp 
 gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) $(BUILD_DIR)/libypp_runtime.a
 	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
 
+.PHONY: install-runtime
+install-runtime: $(BUILD_DIR)/libypp_runtime.a
+	@mkdir -p "$(RUNTIME_INSTALL_DIR)"
+	@cp "$(BUILD_DIR)/libypp_runtime.a" "$(RUNTIME_INSTALL_DIR)/libypp_runtime.a"
+	@echo "Installed Y++ runtime: $(RUNTIME_INSTALL_DIR)/libypp_runtime.a"
+
 test-runtime-install: all
 	@sh tests/test_runtime_install.sh
 
