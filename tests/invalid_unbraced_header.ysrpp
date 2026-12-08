@@ -2,4 +2,4 @@
 
 dodef main() {
     stat 0;
-}
+};

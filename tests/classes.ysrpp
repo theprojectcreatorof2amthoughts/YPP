@@ -5,19 +5,19 @@ class Counter {
 
     define init(start) {
         this.value = start;
-    }
+    };
 
     define add(amount) {
         this.value = this.value + amount;
         give this.value;
-    }
+    };
 };
 
 class BonusCounter extends Counter {
     define add(amount) {
         this.value = this.value + amount * 2;
         give this.value;
-    }
+    };
 };
 
 stash counter = Counter(10);

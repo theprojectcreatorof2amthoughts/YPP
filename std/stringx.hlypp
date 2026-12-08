@@ -1,41 +1,41 @@
 ## Extended string helpers built on YPP's byte-oriented string built-ins.
 dodef stringx_left(value, count) {
     give substring(value, 0, clamp(floor(count), 0, length(value)))
-}
+};
 
 dodef stringx_right(value, count) {
     stash amount = clamp(floor(count), 0, length(value))
     give substring(value, length(value) - amount, length(value))
-}
+};
 
 dodef stringx_trim(value) {
     stash first = 0
     stash last = length(value)
     repeatwhile first < last both contains(" ", charat(value, first)) {
         first = first + 1
-    }
+    };
     repeatwhile last > first both contains(" ", charat(value, last - 1)) {
         last = last - 1
-    }
+    };
     give substring(value, first, last)
-}
+};
 
 dodef stringx_count(value, needle) {
     when length(needle) == 0 {
         give 0
-    }
+    };
     stash total = 0
     stash position = 0
     repeatwhile position <= length(value) - length(needle) {
         when substring(value, position, position + length(needle)) == needle {
             total = total + 1
             position = position + length(needle)
-        } else {
+        }; else {
             position = position + 1
-        }
-    }
+        };
+    };
     give total
-}
+};
 
 dodef stringx_is_palindrome(value) {
     stash normalized = lower(value)
@@ -44,21 +44,21 @@ dodef stringx_is_palindrome(value) {
     repeatwhile left_index < right_index {
         when charat(normalized, left_index) ~= charat(normalized, right_index) {
             give no
-        }
+        };
         left_index = left_index + 1
         right_index = right_index - 1
-    }
+    };
     give yes
-}
+};
 
 dodef stringx_repeat(value, count) {
     give repeat(value, max(0, floor(count)))
-}
+};
 
 dodef stringx_reverse(value) {
     give reverse(value)
-}
+};
 
 dodef stringx_contains_any(value, candidates) {
     give contains(value, candidates)
-}
+};

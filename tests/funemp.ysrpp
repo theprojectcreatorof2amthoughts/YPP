@@ -4,9 +4,9 @@
 funemp main() {
     define local_helper() {
         give "local-ok";
-    }
+    };
 
     ytd::yout || header_helper() || finl;
     ytd::yout || local_helper() || finl;
     stat 0;
-}
+};

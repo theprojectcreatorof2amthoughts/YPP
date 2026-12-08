@@ -218,6 +218,7 @@ private:
             if(!parseStatement()) return false;
         }
         if(!expect(ypp::TokenKind::RightBrace,"expected '}' after function body")) return false;
+        if(!expect(ypp::TokenKind::Semicolon,"expected ';' after function body")) return false;
         if(!terminated_) body_<<"  ret "<<(fn.is_main?"i32 0":"double 0.0")<<"\n";
         body_<<"}\n";
         fn.body=body_.str(); functions_.push_back(std::move(fn)); return true;
@@ -453,10 +454,21 @@ std::string runtimeArchivePath(const char* argv0) {
     const std::string executable = argv0 ? argv0 : "";
     const auto slash = executable.find_last_of("/\\");
     const std::string directory = slash == std::string::npos ? "." : executable.substr(0, slash);
-    const std::vector<std::string> candidates = {
-        directory + "/../lib/libypp_runtime.a", directory + "/../lib/ypp_runtime.lib",
-        directory + "/libypp_runtime.a", directory + "/ypp_runtime.lib"
-    };
+    std::vector<std::string> candidates;
+    const char* home = std::getenv("HOME");
+#ifdef _WIN32
+    if (!home || !*home) home = std::getenv("USERPROFILE");
+#endif
+    if (home && *home) {
+        const std::string user_runtime = std::string(home) + "/.y++/runtime/";
+        candidates.push_back(user_runtime + "libypp_runtime.a");
+        candidates.push_back(user_runtime + "ypp_runtime.lib");
+        candidates.push_back(user_runtime + "libypp_runtime.lib");
+    }
+    candidates.push_back(directory + "/../lib/libypp_runtime.a");
+    candidates.push_back(directory + "/../lib/ypp_runtime.lib");
+    candidates.push_back(directory + "/libypp_runtime.a");
+    candidates.push_back(directory + "/ypp_runtime.lib");
     for (const auto& candidate : candidates) if (exists(candidate)) return candidate;
     return configured_path;
 }

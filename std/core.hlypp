@@ -2,4 +2,4 @@
 stash ypp_language_version = "0.2.0"
 dodef ypp_version() {
     give ypp_language_version
-}
+};

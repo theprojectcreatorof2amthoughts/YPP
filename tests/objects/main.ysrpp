@@ -3,4 +3,4 @@
 dodef main() {
     ytd::yout || twice(21) || finl;
     stat 0;
-}
+};

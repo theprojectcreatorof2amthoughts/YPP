@@ -2,4 +2,4 @@
 !#inclib %std/math.hlypp%
 dodef quick_square(value) {
     give square(value);
-}
+};

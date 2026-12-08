@@ -18,7 +18,7 @@ YLANG++ (YXX) is a hybrid C/C++ programming language project: it carries Y_'s in
 | .hlypp | Header Library YXX |
 | .yaq | External Adequit helper (same executable-helper role as Y_) |
 
-YXX is separate from Y_. It preserves stash, dodef, local define, give, when/else, repeatwhile, escape, writescrn >^, errstate <^, both, either, invert, !$name, and the !# directives. Modern Y++ blocks always use `{}`; the older `doit`/`execute`/`done` form is accepted only in imported legacy `.ysrc` modules.
+YXX is separate from Y_. It preserves stash, dodef, local define, give, when/else, repeatwhile, escape, writescrn >^, errstate <^, both, either, invert, !$name, and the !# directives. Modern Y++ blocks use `{}` followed by a semicolon (`};`); the older `doit`/`execute`/`done` form is accepted only in imported legacy `.ysrc` modules.
 
 ## Build
 
@@ -62,7 +62,7 @@ Y++ adds its own stream-oriented I/O and process-status syntax rather than copyi
 dodef main() {
     ytd::yout || "Hello, world!" || finl;
     stat 0;
-}
+};
 ~~~
 
 `!#entryuse <inout>` activates the I/O entry package, `ytd::yout || value || finl` writes a line, omitting `finl` leaves the cursor on the same line, `ytd::yin` reads input with an optional prompt, and `stat` sets an integer process exit status from 0 to 255. Top-level value-returning functions are declared with `dodef`; no-value functions use `funemp`, like C++ `void`. A top-level `dodef main()` or `funemp main()` is automatically invoked after imports and top-level initialization. `define` declares a nested helper inside either function, a class method, or a file-scope helper in a `.hlypp` header library. A `funemp` function may use `give;` for an early exit but cannot return a value. See [the grammar guide](docs/GRAMMAR.md) for the mandatory brace rules.

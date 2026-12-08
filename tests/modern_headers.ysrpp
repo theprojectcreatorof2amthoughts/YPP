@@ -28,4 +28,4 @@ dodef main() {
     ytd::yout || samples.mean() || finl;
     ytd::yout || builder.text() || finl;
     stat 0;
-}
+};

@@ -638,6 +638,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 if (match(p, T_LBRACE)) {
                     stmt->as.function.body = parse_block(p, false, true);
                     expect(p, T_RBRACE, "expected '}' after function body");
+                    if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after function body");
                 } else if (p->legacy_source) {
                     stmt->as.function.body = parse_block(p, false, false);
                     expect_keyword(p, "done");
@@ -665,6 +666,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 stmt->as.class_decl.body = parse_block(p, false, true);
                 --p->class_depth;
                 expect(p, T_RBRACE, "expected '}' after class body");
+                if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after class body");
             }
         } else if (match_keyword(p, "when")) {
             stmt = new_stmt(S_IF, start.line);
@@ -672,10 +674,12 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             if (match(p, T_LBRACE)) {
                 stmt->as.conditional.yes = parse_block(p, false, true);
                 expect(p, T_RBRACE, "expected '}' after when block");
+                if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after when block (write '};' before else or the next statement)");
                 if (match_keyword(p, "else")) {
                     expect(p, T_LBRACE, "expected '{' after else");
                     stmt->as.conditional.no = parse_block(p, false, true);
                     expect(p, T_RBRACE, "expected '}' after else block");
+                    if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after else block");
                 }
             } else if (p->legacy_source) {
                 expect_keyword(p, "doit");
@@ -692,6 +696,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             if (match(p, T_LBRACE)) {
                 stmt->as.loop.body = parse_block(p, false, true);
                 expect(p, T_RBRACE, "expected '}' after repeatwhile block");
+                if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after repeatwhile block");
             } else if (p->legacy_source) {
                 expect_keyword(p, "execute");
                 stmt->as.loop.body = parse_block(p, false, false);

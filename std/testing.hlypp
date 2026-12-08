@@ -2,31 +2,31 @@
 dodef testing_equal(actual, expected, label) {
     when actual == expected {
         give yes
-    }
+    };
     errstate <^ "TEST FAILED: " .. label
     give no
-}
+};
 
 dodef testing_true(value, label) {
     when value {
         give yes
-    }
+    };
     errstate <^ "TEST FAILED: " .. label
     give no
-}
+};
 
 dodef testing_false(value, label) {
     when invert(value) {
         give yes
-    }
+    };
     errstate <^ "TEST FAILED: " .. label
     give no
-}
+};
 
 dodef testing_approximately(actual, expected, tolerance, label) {
     when abs(actual - expected) <= abs(tolerance) {
         give yes
-    }
+    };
     errstate <^ "TEST FAILED: " .. label
     give no
-}
+};

@@ -4,4 +4,4 @@ dodef main() {
     ytd::yout || "This must not print" || finl;
     mainfunc()
     stat 0;
-}
+};

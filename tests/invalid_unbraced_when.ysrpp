@@ -2,4 +2,4 @@ dodef main() {
     when yes doit
         stat 1
     done
-}
+};

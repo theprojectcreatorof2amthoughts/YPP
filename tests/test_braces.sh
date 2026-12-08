@@ -25,6 +25,8 @@ check_rejected tests/invalid_unbraced_function.ysrpp "modern Y++ functions requi
 check_rejected tests/invalid_unbraced_when.ysrpp "use braces instead of doit/done"
 check_rejected tests/invalid_unbraced_loop.ysrpp "use braces instead of execute/done"
 check_rejected tests/invalid_unbraced_header.ysrpp "modern Y++ functions require braces"
+check_rejected tests/invalid_missing_function_semicolon.ysrpp "expected ';' after function body"
+check_rejected tests/invalid_missing_when_semicolon.ysrpp "expected ';' after when block"
 grep -q "invalid_unbraced_header.hlypp:1: error:" "$tmp"
 grep -q "| define old_header_helper()" "$tmp"
 grep -q "| *\\^" "$tmp"

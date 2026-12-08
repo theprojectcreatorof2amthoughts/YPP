@@ -4,8 +4,8 @@ dodef main() {
     stash greeting = "forward declaration works";
     ytd::yout || helper(greeting) || finl;
     stat 0;
-}
+};
 
 dodef helper(message) {
     give message;
-}
+};

@@ -8,4 +8,4 @@ dodef main() {
     ytd::yout || "main.txt has been saved";
     ytd::yerr || "This is an error message";
     stat 0;
-}
+};
