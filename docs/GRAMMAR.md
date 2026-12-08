@@ -33,6 +33,8 @@ Top-level statements and imports are processed first. If a top-level `dodef main
 
 ~~~text
 stash variable = expression
+num integer_variable = expression
+dec decimal_variable = expression
 dodef function_name(parameter, ...) {
     define local_helper(parameter, ...) {
         statements;
@@ -49,7 +51,7 @@ repeatwhile condition {
     statements;
 }
 funemp function_name(parameter, ...) { ... }
-lpdo (stash index = start; condition; index = update) {
+lpdo (num index = start; condition; index = update) {
     statements;
 }
 give [expression]
@@ -106,7 +108,7 @@ Class bodies initialize parent-to-child. Fields and methods currently share the 
 
 ## Values and operators
 
-Runtime values include an internal empty value, numbers, strings, yes, no, functions, and memory buffers. Empty values and no are falsey; other values are truthy.
+Runtime values include an internal empty value, numbers, strings, yes, no, functions, and memory buffers. Declare integer variables with `num` and decimal variables with `dec`; both are numeric values in the current runtime. Empty values and no are falsey; other values are truthy.
 
 Operators include +, -, *, /, %, **, //, .., ==, ~=, <, <=, >, >=, both, either, and unary invert. + concatenates two strings; .. is the explicit string concatenation operator. both and either short-circuit and return operand values. The `||` token is reserved for Y++ stream output and is not the logical OR operator.
 

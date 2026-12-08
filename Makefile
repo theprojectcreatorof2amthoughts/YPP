@@ -10,7 +10,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer FORCE
+.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer test-numeric-types FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -123,3 +123,7 @@ test-defer: all
 .PHONY: test-math-entry
 test-math-entry: all
 	@sh tests/test_math_entry.sh
+
+.PHONY: test-numeric-types
+test-numeric-types: all
+	@sh tests/test_numeric_types.sh
