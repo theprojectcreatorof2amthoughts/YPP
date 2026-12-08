@@ -11,11 +11,6 @@
 #include <cstring>
 #include <fstream>
 #include <iostream>
-#ifdef _WIN32
-#include <io.h>
-#else
-#include <unistd.h>
-#endif
 #include <map>
 #include <set>
 #include <sstream>
@@ -26,6 +21,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #else
+#include <io.h>
 #include <process.h>
 #endif
 
