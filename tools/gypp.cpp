@@ -487,7 +487,7 @@ void emitUnusedVariableWarnings(const std::string& filename,
             if (!read) {
                 const auto& location = tokens[i + 1].location;
                 std::cerr << filename << ':' << location.line << ':' << location.column
-                          << ": warning: unused variable '" << name << "'\\n";
+                          << ": warning: unused variable '" << name << "'\n";
             }
         }
     }
