@@ -604,16 +604,6 @@ std::string runtimeArchivePath(const char* argv0) {
     std::vector<std::string> candidates;
     candidates.push_back("/usr/ylib/runtime/libypp_runtime.a");
     candidates.push_back("/usr/local/ylib/runtime/libypp_runtime.a");
-    const char* home = std::getenv("HOME");
-#ifdef _WIN32
-    if (!home || !*home) home = std::getenv("USERPROFILE");
-#endif
-    if (home && *home) {
-        const std::string user_runtime = std::string(home) + "/.y++/runtime/";
-        candidates.push_back(user_runtime + "libypp_runtime.a");
-        candidates.push_back(user_runtime + "ypp_runtime.lib");
-        candidates.push_back(user_runtime + "libypp_runtime.lib");
-    }
     candidates.push_back(directory + "/../lib/libypp_runtime.a");
     candidates.push_back(directory + "/../lib/ypp_runtime.lib");
     candidates.push_back(directory + "/libypp_runtime.a");
