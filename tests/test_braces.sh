@@ -32,6 +32,7 @@ grep -q "| *\\^" "$tmp"
 check_rejected tests/invalid_missing_when_semicolon.ysrpp "expected ';' after when block"
 
 cat >"$tmp/nested-blocks.ysrpp" <<'EOF'
+!#entryuse <inout>
 dodef main() {
     when yes {
         ytd::yout || "nested-ok" || finl;
@@ -41,7 +42,21 @@ dodef main() {
 EOF
 ./ylang++ --check "$tmp/nested-blocks.ysrpp"
 ./gy++ "$tmp/nested-blocks.ysrpp" -o build/nested-blocks-native
-test "$("./build/nested-blocks-native")" = "nested-ok"
+native_nested_output="$(./build/nested-blocks-native)"
+test "$native_nested_output" = "nested-ok"
+
+cat >"$tmp/missing-nested-semicolon.ysrpp" <<'EOF'
+funemp main() {
+    when yes {
+        stat 0;
+    }
+}
+EOF
+if ./ylang++ --check "$tmp/missing-nested-semicolon.ysrpp" >"$tmp/missing-nested.log" 2>&1; then
+    echo "accepted a nested function block without its required semicolon" >&2
+    exit 1
+fi
+grep -q "expected ';' after when block inside a function" "$tmp/missing-nested.log"
 
 cat >"$tmp/top-level-blocks.ysrpp" <<'EOF'
 when yes {
