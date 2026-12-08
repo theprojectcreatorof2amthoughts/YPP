@@ -10,7 +10,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple test-math-entry test-defer FORCE
+.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple test-math-entry test-defer FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -63,6 +63,9 @@ $(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp 
 
 gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) $(BUILD_DIR)/libypp_runtime.a
 	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
+
+test-runtime-install: all
+	@sh tests/test_runtime_install.sh
 
 test-native: gy++ ylang++
 	@mkdir -p $(BUILD_DIR)

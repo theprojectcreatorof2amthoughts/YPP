@@ -91,6 +91,8 @@ jobs:
           ./gy++ examples/hello.ysrpp -o build/hello-runtime-fallback
           ./build/hello-runtime-fallback > build/hello-fallback.txt
           diff -u build/hello-interpreted.txt build/hello-fallback.txt
+      - name: Persistent runtime install and clean test
+        run: make test-runtime-install
   cmake-build:
     runs-on: ubuntu-latest
     steps:

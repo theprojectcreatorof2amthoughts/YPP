@@ -15,7 +15,7 @@ check_rejected() {
     source="$1"
     message="$2"
     if ./ylang++ --check "$source" >"$tmp" 2>&1; then
-        echo "expected $source to be rejected for missing braces" >&2
+        echo "expected $source to be rejected for invalid block syntax" >&2
         exit 1
     fi
     grep -q "$message" "$tmp"
