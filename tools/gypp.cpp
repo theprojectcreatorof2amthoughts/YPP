@@ -598,12 +598,12 @@ std::string runtimeArchivePath(const char* argv0) {
         return static_cast<bool>(file);
     };
     if (!configured_path.empty() && exists(configured_path)) return configured_path;
-    candidates.push_back("/usr/ylib/runtime/libypp_runtime.a");
-    candidates.push_back("/usr/local/ylib/runtime/libypp_runtime.a");
     const std::string executable = argv0 ? argv0 : "";
     const auto slash = executable.find_last_of("/\\");
     const std::string directory = slash == std::string::npos ? "." : executable.substr(0, slash);
     std::vector<std::string> candidates;
+    candidates.push_back("/usr/ylib/runtime/libypp_runtime.a");
+    candidates.push_back("/usr/local/ylib/runtime/libypp_runtime.a");
     const char* home = std::getenv("HOME");
 #ifdef _WIN32
     if (!home || !*home) home = std::getenv("USERPROFILE");
