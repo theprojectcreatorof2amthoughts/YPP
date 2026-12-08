@@ -10,7 +10,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer test-numeric-types FORCE
+.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer test-numeric-types test-unused-variable-warnings FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -119,7 +119,7 @@ test-target-triple: gy++
 test-defer: all
 	@sh tests/test_defer.sh
 
-.PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple
+.PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-unused-variable-warnings
 
 .PHONY: test-math-entry
 test-math-entry: all
@@ -128,3 +128,7 @@ test-math-entry: all
 .PHONY: test-numeric-types
 test-numeric-types: all
 	@sh tests/test_numeric_types.sh
+
+.PHONY: test-unused-variable-warnings
+test-unused-variable-warnings: gy++
+	@sh tests/test_unused_variable_warnings.sh

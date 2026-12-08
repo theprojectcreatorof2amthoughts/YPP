@@ -414,6 +414,85 @@ std::string runtimeWrapperIR(const std::string& source, const std::string& path)
     }
     return ir.str();
 }
+
+struct FunctionRange {
+    std::size_t begin;
+    std::size_t end;
+};
+
+void emitUnusedVariableWarnings(const std::string& filename,
+                                const std::vector<ypp::Token>& tokens) {
+    std::vector<FunctionRange> functions;
+    for (std::size_t i = 0; i + 2 < tokens.size(); ++i) {
+        if (tokens[i].kind != ypp::TokenKind::Identifier ||
+            (tokens[i].lexeme != "dodef" && tokens[i].lexeme != "funemp" &&
+             tokens[i].lexeme != "define"))
+            continue;
+        if (tokens[i + 1].kind != ypp::TokenKind::Identifier ||
+            tokens[i + 2].kind != ypp::TokenKind::LeftParen)
+            continue;
+
+        std::size_t cursor = i + 3;
+        int paren_depth = 1;
+        while (cursor < tokens.size() && paren_depth > 0) {
+            if (tokens[cursor].kind == ypp::TokenKind::LeftParen) ++paren_depth;
+            else if (tokens[cursor].kind == ypp::TokenKind::RightParen) --paren_depth;
+            ++cursor;
+        }
+        if (paren_depth != 0 || cursor >= tokens.size() ||
+            tokens[cursor].kind != ypp::TokenKind::LeftBrace)
+            continue;
+
+        const std::size_t open = cursor++;
+        int brace_depth = 1;
+        while (cursor < tokens.size() && brace_depth > 0) {
+            if (tokens[cursor].kind == ypp::TokenKind::LeftBrace) ++brace_depth;
+            else if (tokens[cursor].kind == ypp::TokenKind::RightBrace) --brace_depth;
+            ++cursor;
+        }
+        if (brace_depth == 0) functions.push_back({open + 1, cursor - 1});
+    }
+
+    for (const auto& function : functions) {
+        for (std::size_t i = function.begin; i + 1 < function.end; ++i) {
+            const bool belongs_to_nested_function = std::any_of(
+                functions.begin(), functions.end(), [&](const FunctionRange& other) {
+                    return other.begin >= function.begin && other.end <= function.end &&
+                           (other.begin != function.begin || other.end != function.end) &&
+                           i >= other.begin && i < other.end;
+                });
+            if (belongs_to_nested_function) continue;
+            if (tokens[i].kind != ypp::TokenKind::Identifier ||
+                (tokens[i].lexeme != "stash" && tokens[i].lexeme != "num" &&
+                 tokens[i].lexeme != "dec") ||
+                tokens[i + 1].kind != ypp::TokenKind::Identifier)
+                continue;
+
+            const std::string& name = tokens[i + 1].lexeme;
+            bool read = false;
+            for (std::size_t j = i + 2; j < function.end; ++j) {
+                if (tokens[j].kind != ypp::TokenKind::Identifier ||
+                    tokens[j].lexeme != name)
+                    continue;
+                // A member name (object.name) is not a read of this local.
+                if (j > 0 && tokens[j - 1].kind == ypp::TokenKind::Dot) continue;
+                // A plain assignment target is a write, not a read.
+                if (j + 1 < tokens.size() &&
+                    tokens[j + 1].kind == ypp::TokenKind::Operator &&
+                    tokens[j + 1].lexeme == "=")
+                    continue;
+                read = true;
+                break;
+            }
+            if (!read) {
+                const auto& location = tokens[i + 1].location;
+                std::cerr << filename << ':' << location.line << ':' << location.column
+                          << ": warning: unused variable '" << name << "'\n";
+            }
+        }
+    }
+}
+
 std::string shellQuote(const std::string& value) {
 #ifdef _WIN32
     std::string quoted = "\"" ;
@@ -524,7 +603,7 @@ int run(char* const argv[]) { auto r=_spawnvp(_P_WAIT,argv[0],const_cast<const c
 
 int main(int argc,char** argv) {
     const char* clang=std::getenv("LLVM_CLANGXX"); if(!clang||!*clang) clang="clang++";
-    std::vector<std::string> inputs,flags; std::string output; bool compileOnly=false;
+    std::vector<std::string> inputs,flags; std::string output; bool compileOnly=false; bool warn_all=false;
     for(int i=1;i<argc;++i) {
         std::string a=argv[i];
         if(a=="--help"||a=="-h") {
@@ -534,9 +613,9 @@ int main(int argc,char** argv) {
         if(a=="-o") { if(++i>=argc) { std::cerr<<"gy++: missing output after -o\n"; return 2; } output=argv[i]; }
         else if(a=="--clang++") { if(++i>=argc) { std::cerr<<"gy++: missing path after --clang++\n"; return 2; } clang=argv[i]; }
         else if(a=="-c") compileOnly=true;
-        else if(a=="-g"||a=="-Wall"||a=="-Wextra"||a=="-Wpedantic"||a=="-Werror"||a.rfind("-Wno-",0)==0||a.rfind("-Werror=",0)==0||a=="-O0"||a=="-O1"||a=="-O2"||a=="-O3") flags.push_back(a);
+        else if(a=="-g"||a=="-Wall"||a=="-Wextra"||a=="-Wpedantic"||a=="-Werror"||a.rfind("-Wno-",0)==0||a.rfind("-Werror=",0)==0||a=="-O0"||a=="-O1"||a=="-O2"||a=="-O3") { flags.push_back(a); if(a=="-Wall") warn_all=true; }
         else if(a.rfind("--xx-optimize=",0)==0) { const auto n=a.substr(14); if(n.size()!=1||n[0]<'0'||n[0]>'3') { std::cerr<<"gy++: invalid optimization "<<a<<"\n"; return 2; } flags.push_back("-O"+n); }
-        else if(a=="--xx-warn-all") flags.push_back("-Wall");
+        else if(a=="--xx-warn-all") { flags.push_back("-Wall"); warn_all=true; }
         else if(a=="--xx-warn-extra") flags.push_back("-Wextra");
         else if(!a.empty()&&a[0]=='-') { std::cerr<<"gy++: unknown option '"<<a<<"'\n"; return 2; }
         else inputs.push_back(a);
@@ -569,7 +648,7 @@ int main(int argc,char** argv) {
                   << clang << " -dumpmachine\\n";
         return 2;
     }
-    ypp::Lexer lexer(src); LLVMCompiler compiler(lexer.scan()); std::string ir;
+    ypp::Lexer lexer(src); const auto tokens=lexer.scan(); if(warn_all) emitUnusedVariableWarnings(inputs[0], tokens); LLVMCompiler compiler(tokens); std::string ir;
     bool used_runtime_fallback = false;
     if(!compiler.compile(ir)) {
         if (!compiler.runtimeFallbackRequired()) {
