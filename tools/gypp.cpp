@@ -21,6 +21,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 #else
+#include <io.h>
 #include <process.h>
 #endif
 
@@ -420,8 +421,26 @@ struct FunctionRange {
     std::size_t end;
 };
 
+bool stderrIsTerminal() {
+#ifdef _WIN32
+    return _isatty(_fileno(stderr)) != 0;
+#else
+    return isatty(STDERR_FILENO) != 0;
+#endif
+}
+
+enum class ColorMode { Auto, Always, Never };
+
+bool useDiagnosticColors(ColorMode mode) {
+    if (mode == ColorMode::Always) return true;
+    if (mode == ColorMode::Never) return false;
+    return std::getenv("NO_COLOR") == nullptr && stderrIsTerminal();
+}
+
 void emitUnusedVariableWarnings(const std::string& filename,
-                                const std::vector<ypp::Token>& tokens) {
+                                const std::string& source,
+                                const std::vector<ypp::Token>& tokens,
+                                bool color) {
     std::vector<FunctionRange> functions;
     for (std::size_t i = 0; i + 2 < tokens.size(); ++i) {
         if (tokens[i].kind != ypp::TokenKind::Identifier ||
@@ -486,8 +505,27 @@ void emitUnusedVariableWarnings(const std::string& filename,
             }
             if (!read) {
                 const auto& location = tokens[i + 1].location;
-                std::cerr << filename << ':' << location.line << ':' << location.column
-                          << ": warning: unused variable '" << name << "'\n";
+                const char* cyan = color ? "\x1b[36m" : "";
+                const char* yellow = color ? "\x1b[33m" : "";
+                const char* reset = color ? "\x1b[0m" : "";
+                std::cerr << cyan << filename << ':' << location.line << ':' << location.column
+                          << reset << ": " << yellow << "warning:" << reset
+                          << " unused variable '" << name << "'\n";
+
+                const std::size_t previous_newline = location.offset == 0
+                    ? std::string::npos : source.rfind('\n', location.offset - 1);
+                const std::size_t line_start = previous_newline == std::string::npos
+                    ? 0 : previous_newline + 1;
+                const std::size_t newline = source.find('\n', line_start);
+                const std::size_t line_end = newline == std::string::npos
+                    ? source.size() : newline;
+                std::string line = source.substr(line_start, line_end - line_start);
+                if (!line.empty() && line.back() == '\r') line.pop_back();
+                std::cerr << "  " << location.line << " | " << line << "\n"
+                          << "    | ";
+                for (std::size_t column = 1; column < location.column; ++column)
+                    std::cerr << (column - 1 < line.size() && line[column - 1] == '\t' ? '\t' : ' ');
+                std::cerr << yellow << '^' << reset << "\n";
             }
         }
     }
@@ -604,13 +642,17 @@ int run(char* const argv[]) { auto r=_spawnvp(_P_WAIT,argv[0],const_cast<const c
 int main(int argc,char** argv) {
     const char* clang=std::getenv("LLVM_CLANGXX"); if(!clang||!*clang) clang="clang++";
     std::vector<std::string> inputs,flags; std::string output; bool compileOnly=false; bool warn_all=false;
+    ColorMode color_mode = ColorMode::Auto;
     for(int i=1;i<argc;++i) {
         std::string a=argv[i];
         if(a=="--help"||a=="-h") {
-            std::cout<<"gy++ - Y++ LLVM native compiler\nUsage: gy++ source.ysrpp [-c] [-o output.ysro] [options]\n       gy++ unit.ysro [unit.ysro ...] -o executable\nOptions: --clang++ PATH, -O0..-O3, -Wall, -Wextra, -Wpedantic, -Werror, -g, -c, --help, --version\nThe source backend emits LLVM IR directly; it does not generate C.\n"; return 0;
+            std::cout<<"gy++ - Y++ LLVM native compiler\nUsage: gy++ source.ysrpp [-c] [-o output.ysro] [options]\n       gy++ unit.ysro [unit.ysro ...] -o executable\nOptions: --clang++ PATH, --color=auto|always|never, -O0..-O3, -Wall, -Wextra, -Wpedantic, -Werror, -g, -c, --help, --version\nThe source backend emits LLVM IR directly; it does not generate C.\n"; return 0;
         }
         if(a=="--version") { std::cout<<"gy++ 0.4.0 (integrated LLVM IR backend)\n"; return 0; }
-        if(a=="-o") { if(++i>=argc) { std::cerr<<"gy++: missing output after -o\n"; return 2; } output=argv[i]; }
+        if(a=="--color=always") color_mode = ColorMode::Always;
+        else if(a=="--color=never") color_mode = ColorMode::Never;
+        else if(a=="--color=auto") color_mode = ColorMode::Auto;
+        else if(a=="-o") { if(++i>=argc) { std::cerr<<"gy++: missing output after -o\n"; return 2; } output=argv[i]; }
         else if(a=="--clang++") { if(++i>=argc) { std::cerr<<"gy++: missing path after --clang++\n"; return 2; } clang=argv[i]; }
         else if(a=="-c") compileOnly=true;
         else if(a=="-g"||a=="-Wall"||a=="-Wextra"||a=="-Wpedantic"||a=="-Werror"||a.rfind("-Wno-",0)==0||a.rfind("-Werror=",0)==0||a=="-O0"||a=="-O1"||a=="-O2"||a=="-O3") { flags.push_back(a); if(a=="-Wall") warn_all=true; }
@@ -648,7 +690,7 @@ int main(int argc,char** argv) {
                   << clang << " -dumpmachine\\n";
         return 2;
     }
-    ypp::Lexer lexer(src); const auto tokens=lexer.scan(); if(warn_all) emitUnusedVariableWarnings(inputs[0], tokens); LLVMCompiler compiler(tokens); std::string ir;
+    ypp::Lexer lexer(src); const auto tokens=lexer.scan(); if(warn_all) emitUnusedVariableWarnings(inputs[0], src, tokens, useDiagnosticColors(color_mode)); LLVMCompiler compiler(tokens); std::string ir;
     bool used_runtime_fallback = false;
     if(!compiler.compile(ir)) {
         if (!compiler.runtimeFallbackRequired()) {
