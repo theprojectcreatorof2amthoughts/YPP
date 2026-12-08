@@ -12,12 +12,12 @@ funemp pausebriefly() {
     ytd::yout || "before" || finl;
     ytd::timeo || 1;
     ytd::yout || "after" || finl;
-}
+};
 
 dodef main() {
     pausebriefly();
     stat 0;
-}
+};
 EOF
 
 start=$(date +%s)
@@ -36,7 +36,7 @@ test "$(cat "$tmp/native.out")" = "$(printf 'before\nafter')"
 cat >"$tmp/missing-entry.ysrpp" <<'EOF'
 dodef main() {
     ytd::timeo || 0.01;
-}
+};
 EOF
 if "$root/gy++" -c "$tmp/missing-entry.ysrpp" -o "$tmp/missing.ysro" >"$tmp/missing.log" 2>&1; then
     echo "gy++ accepted ytd::timeo without !#entryuse <timeo>" >&2
@@ -48,7 +48,7 @@ cat >"$tmp/negative.ysrpp" <<'EOF'
 !#entryuse <timeo>
 dodef main() {
     ytd::timeo || -1;
-}
+};
 EOF
 if "$root/ylang++" "$tmp/negative.ysrpp" >"$tmp/negative.out" 2>"$tmp/negative.log"; then
     echo "Y++ accepted a negative timeo duration" >&2
