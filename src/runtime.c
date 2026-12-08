@@ -1701,6 +1701,7 @@ static Result execute_list(Stmt *stmt, Env *env) {
 }
 
 static unsigned source_depth;
+static bool runtime_defer_entry;
 static bool run_source(const char *source, const char *path, Env *env) {
     unsigned diagnostics_before = diagnostic_count;
     if (source_depth >= 64) {
@@ -1727,7 +1728,7 @@ static bool run_source(const char *source, const char *path, Env *env) {
                 break;
             }
         }
-        if (!failed && source_depth == 1 && env->parent == NULL && declares_entry_main) {
+        if (!failed && !runtime_defer_entry && source_depth == 1 && env->parent == NULL && declares_entry_main) {
             Value *entry = find_value(env, "main");
             if (entry && entry->kind == V_FUNCTION &&
                 (entry->as.function->dodef || entry->as.function->funemp)) {
@@ -1757,9 +1758,74 @@ int ypp_runtime_run_source(const char *source, const char *path) {
     filsv_enabled = false;
     extlib_enabled = false;
     program_status = 0;
+    runtime_defer_entry = false;
     if (!source) { report_error(1, "missing embedded source"); return 2; }
     Env *globals = new_env(NULL);
     (void)run_source(source, path ? path : "<embedded>", globals);
+    return failed ? 1 : program_status;
+}
+
+typedef struct {
+    const char *source;
+    const char *path;
+    bool entry;
+} RegisteredSource;
+
+static RegisteredSource *registered_sources;
+static size_t registered_source_count;
+static size_t registered_source_capacity;
+
+int ypp_runtime_register_source(const char *source, const char *path, int entry) {
+    if (!source || !path) return 0;
+    if (registered_source_count == registered_source_capacity) {
+        size_t capacity = registered_source_capacity ? registered_source_capacity * 2 : 8;
+        RegisteredSource *grown = realloc(registered_sources, capacity * sizeof(*grown));
+        if (!grown) return 0;
+        registered_sources = grown;
+        registered_source_capacity = capacity;
+    }
+    registered_sources[registered_source_count++] = (RegisteredSource){ source, path, entry != 0 };
+    return 1;
+}
+
+int ypp_runtime_run_registered_sources(void) {
+    failed = false;
+    diagnostic_count = 0;
+    y_import_enabled = false;
+    inout_enabled = false;
+    err_enabled = false;
+    filsv_enabled = false;
+    extlib_enabled = false;
+    program_status = 0;
+    if (registered_source_count == 0) {
+        report_error(1, "no runtime-backed Y++ source units were registered");
+        return 1;
+    }
+
+    Env *globals = new_env(NULL);
+    runtime_defer_entry = true;
+    /* Load helpers before the entry unit so all declarations exist before main runs. */
+    for (int entry_pass = 0; entry_pass <= 1 && !failed; ++entry_pass) {
+        for (size_t i = 0; i < registered_source_count && !failed; ++i) {
+            if ((registered_sources[i].entry ? 1 : 0) != entry_pass) continue;
+            (void)run_source(registered_sources[i].source, registered_sources[i].path, globals);
+        }
+    }
+    runtime_defer_entry = false;
+
+    if (!failed) {
+        Value *entry = find_value(globals, "main");
+        if (!entry || entry->kind != V_FUNCTION ||
+            (!entry->as.function->dodef && !entry->as.function->funemp)) {
+            report_error(1, "linked Y++ program has no main() function");
+        } else if (entry->as.function->param_count != 0) {
+            report_error(1, "automatically invoked main() must not declare parameters");
+        } else {
+            Env *call_env = new_env(entry->as.function->closure);
+            (void)execute_list(entry->as.function->body, call_env);
+            run_deferred(call_env);
+        }
+    }
     return failed ? 1 : program_status;
 }
 

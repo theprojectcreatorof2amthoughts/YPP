@@ -83,6 +83,7 @@ test-native: gy++ ylang++
 	@./gy++ $(BUILD_DIR)/helper.ysro $(BUILD_DIR)/main.ysro -o $(BUILD_DIR)/native-multi
 	@$(BUILD_DIR)/native-multi | grep -q '^42$'
 	@sh tests/test_native_runtime_fallback.sh
+	@sh tests/test_native_multifile_runtime.sh
 
 test-diagnostics: gy++
 	@sh tests/test_multi_error.sh
