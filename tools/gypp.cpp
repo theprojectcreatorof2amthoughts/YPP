@@ -218,7 +218,7 @@ private:
             if(!parseStatement()) return false;
         }
         if(!expect(ypp::TokenKind::RightBrace,"expected '}' after function body")) return false;
-        if(!expect(ypp::TokenKind::Semicolon,"expected ';' after function body")) return false;
+        match(ypp::TokenKind::Semicolon); // Function declaration braces may be followed by an optional semicolon.
         if(!terminated_) body_<<"  ret "<<(fn.is_main?"i32 0":"double 0.0")<<"\n";
         body_<<"}\n";
         fn.body=body_.str(); functions_.push_back(std::move(fn)); return true;
@@ -269,6 +269,14 @@ private:
             Value v; if(!parseExpression(v,0)||v.string_value) { runtime_fallback_required_ = true; if(error_.empty()) fail(peek(),"string assignments require the full Y++ runtime"); return false; }
             if(!expect(ypp::TokenKind::Semicolon,"expected ';' after assignment")) return false;
             body_<<"  store double "<<v.ir<<", ptr "<<it->second<<"\n"; return true;
+        }
+        if(check(ypp::TokenKind::Identifier) &&
+           (peek().lexeme=="when" || peek().lexeme=="else" || peek().lexeme=="repeatwhile" ||
+            peek().lexeme=="lpdo" || peek().lexeme=="define" || peek().lexeme=="funemp" ||
+            peek().lexeme=="class" || peek().lexeme=="defer" || peek().lexeme=="escape")) {
+            runtime_fallback_required_ = true;
+            fail(peek(),"statement requires the full Y++ runtime");
+            return false;
         }
         if(check(ypp::TokenKind::Identifier)) {
             Value v; if(!parseExpression(v,0)) return false;
