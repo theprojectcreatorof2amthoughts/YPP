@@ -28,7 +28,26 @@ check_rejected tests/invalid_unbraced_header.ysrpp "modern Y++ functions require
 grep -q "invalid_unbraced_header.hlypp:1: error:" "$tmp"
 grep -q "| define old_header_helper()" "$tmp"
 grep -q "| *\\^" "$tmp"
-check_rejected tests/invalid_missing_function_semicolon.ysrpp "expected ';' after function body"
+./ylang++ --check tests/invalid_missing_function_semicolon.ysrpp
 check_rejected tests/invalid_missing_when_semicolon.ysrpp "expected ';' after when block"
 
-echo "Y++ mandatory brace syntax: ok"
+cat >"$tmp/nested-blocks.ysrpp" <<'EOF'
+dodef main() {
+    when yes {
+        ytd::yout || "nested-ok" || finl;
+    };
+    stat 0;
+}
+EOF
+./ylang++ --check "$tmp/nested-blocks.ysrpp"
+./gy++ "$tmp/nested-blocks.ysrpp" -o build/nested-blocks-native
+test "$("./build/nested-blocks-native")" = "nested-ok"
+
+cat >"$tmp/top-level-blocks.ysrpp" <<'EOF'
+when yes {
+    stash outside = 1;
+}
+EOF
+./ylang++ --check "$tmp/top-level-blocks.ysrpp"
+
+echo "Y++ function-scoped block semicolons: ok"

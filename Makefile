@@ -10,7 +10,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple test-math-entry test-defer FORCE
+.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -109,7 +109,7 @@ test-entry-validation: all
 test-undefined-names: all
 	@sh tests/test_undefined_names.sh
 
-test-timeo: all
+test-extlib: all
 	@sh tests/test_timeo.sh
 
 test-target-triple: gy++
@@ -118,7 +118,7 @@ test-target-triple: gy++
 test-defer: all
 	@sh tests/test_defer.sh
 
-.PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple
+.PHONY: test-native test-diagnostics test-ypp-identity test-classes test-modern-headers test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple
 
 .PHONY: test-math-entry
 test-math-entry: all

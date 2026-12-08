@@ -55,8 +55,8 @@ jobs:
         run: make test-entry-validation
       - name: Compile-time undefined-name validation
         run: make test-undefined-names
-      - name: Y++ timeo entry test
-        run: make test-timeo
+      - name: Y++ extlib entry test
+        run: make test-extlib
       - name: Y++ deferred cleanup test
         run: make test-defer
       - name: LLVM target triple consistency test

@@ -66,7 +66,7 @@ struct Expr {
 
 typedef enum { S_LOCAL, S_ASSIGN, S_EXPR, S_OUTPUT, S_ERROR_OUTPUT, S_MEMORY, S_INCLUDE,
                S_EMBEDDED_INCLUDE, S_ADEQUIT, S_YENABLE, S_YIMPORT,
-               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_ERROR, S_STREAM_INPUT, S_FILE_SAVE, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN, S_TIMEO, S_DEFER } StmtKind;
+               S_FUNCTION, S_RETURN, S_IF, S_WHILE, S_LPDO, S_BREAK, S_STATUS, S_STREAM_OUTPUT, S_STREAM_ERROR, S_STREAM_INPUT, S_FILE_SAVE, S_ENTRYUSE, S_CLASS, S_MEMBER_ASSIGN, S_TIMEO, S_DEFER } StmtKind;
 struct Stmt {
     StmtKind kind;
     int line;
@@ -82,6 +82,7 @@ struct Stmt {
         struct { Expr *value; } returned;
         struct { Expr *condition; Stmt *yes, *no; } conditional;
         struct { Expr *condition; Stmt *body; } loop;
+        struct { Stmt *init; Expr *condition; Stmt *update; Stmt *body; } lpdo;
         struct { char *name; char *parent_name; Stmt *body; } class_decl;
         struct { Expr *object; char *name; Expr *value; } member_assignment;
         struct { Expr *prompt; char *name; } stream_input;
@@ -98,7 +99,7 @@ static bool y_import_enabled;
 static bool inout_enabled;
 static bool err_enabled;
 static bool filsv_enabled;
-static bool timeo_enabled;
+static bool extlib_enabled;
 static int program_status;
 static const char *active_path = "<input>";
 static const char *active_source_text;
@@ -638,7 +639,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
                 if (match(p, T_LBRACE)) {
                     stmt->as.function.body = parse_block(p, false, true);
                     expect(p, T_RBRACE, "expected '}' after function body");
-                    if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after function body");
+                    /* Function declaration braces do not require a trailing semicolon. */
                 } else if (p->legacy_source) {
                     stmt->as.function.body = parse_block(p, false, false);
                     expect_keyword(p, "done");
@@ -674,12 +675,12 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             if (match(p, T_LBRACE)) {
                 stmt->as.conditional.yes = parse_block(p, false, true);
                 expect(p, T_RBRACE, "expected '}' after when block");
-                if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after when block (write '};' before else or the next statement)");
+                if (!p->legacy_source && p->function_depth > 0) expect(p, T_SEMI, "expected ';' after when block inside a function");
                 if (match_keyword(p, "else")) {
                     expect(p, T_LBRACE, "expected '{' after else");
                     stmt->as.conditional.no = parse_block(p, false, true);
                     expect(p, T_RBRACE, "expected '}' after else block");
-                    if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after else block");
+                    if (!p->legacy_source && p->function_depth > 0) expect(p, T_SEMI, "expected ';' after else block inside a function");
                 }
             } else if (p->legacy_source) {
                 expect_keyword(p, "doit");
@@ -696,7 +697,7 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             if (match(p, T_LBRACE)) {
                 stmt->as.loop.body = parse_block(p, false, true);
                 expect(p, T_RBRACE, "expected '}' after repeatwhile block");
-                if (!p->legacy_source) expect(p, T_SEMI, "expected ';' after repeatwhile block");
+                if (!p->legacy_source && p->function_depth > 0) expect(p, T_SEMI, "expected ';' after repeatwhile block inside a function");
             } else if (p->legacy_source) {
                 expect_keyword(p, "execute");
                 stmt->as.loop.body = parse_block(p, false, false);
@@ -704,6 +705,38 @@ static Stmt *parse_block(Parser *p, bool stop_at_else, bool stop_at_brace) {
             } else {
                 report_error(start.line, "expected '{' after repeatwhile condition; use braces instead of execute/done");
                 while (peek(p)->kind != T_EOF) ++p->at;
+            }
+        } else if (match_keyword(p, "lpdo")) {
+            stmt = new_stmt(S_LPDO, start.line);
+            expect(p, T_LPAREN, "expected '(' after lpdo");
+            bool declares_loop_variable = match_keyword(p, "stash");
+            Token init_name = *peek(p);
+            if (!expect(p, T_NAME, "expected a loop variable in lpdo initializer")) {
+                stmt = NULL;
+            } else {
+                stmt->as.lpdo.init = new_stmt(declares_loop_variable ? S_LOCAL : S_ASSIGN, start.line);
+                stmt->as.lpdo.init->as.variable.name = init_name.text;
+                expect(p, T_ASSIGN, "expected '=' in lpdo initializer");
+                stmt->as.lpdo.init->as.variable.value = parse_expression(p, 1);
+                expect(p, T_SEMI, "expected ';' after lpdo initializer");
+                stmt->as.lpdo.condition = parse_expression(p, 1);
+                expect(p, T_SEMI, "expected ';' after lpdo condition");
+                Token update_name = *peek(p);
+                if (expect(p, T_NAME, "expected a loop variable in lpdo update")) {
+                    stmt->as.lpdo.update = new_stmt(S_ASSIGN, start.line);
+                    stmt->as.lpdo.update->as.variable.name = update_name.text;
+                    expect(p, T_ASSIGN, "expected '=' in lpdo update");
+                    stmt->as.lpdo.update->as.variable.value = parse_expression(p, 1);
+                }
+                expect(p, T_RPAREN, "expected ')' after lpdo clauses");
+                if (match(p, T_LBRACE)) {
+                    stmt->as.lpdo.body = parse_block(p, false, true);
+                    expect(p, T_RBRACE, "expected '}' after lpdo block");
+                    if (!p->legacy_source && p->function_depth > 0)
+                        expect(p, T_SEMI, "expected ';' after lpdo block inside a function");
+                } else {
+                    report_error(start.line, "expected '{' after lpdo clauses");
+                }
             }
         } else if (match_keyword(p, "stat")) {
             stmt = new_stmt(S_STATUS, start.line);
@@ -1408,7 +1441,7 @@ static bool load_entry_package(const char *name, Env *env, int line) {
     if (strcmp(name, "inout") == 0) { inout_enabled = true; return true; }
     if (strcmp(name, "err") == 0) { err_enabled = true; return true; }
     if (strcmp(name, "filsv") == 0) { filsv_enabled = true; return true; }
-    if (strcmp(name, "timeo") == 0) { timeo_enabled = true; return true; }
+    if (strcmp(name, "extlib") == 0) { extlib_enabled = true; return true; }
 
     const char *libraries[2] = { NULL, NULL };
     size_t count = 0;
@@ -1474,7 +1507,7 @@ static Result execute(Stmt *stmt, Env *env) {
             if (stmt->as.stream_output.newline) fputc('\n', stderr);
             break;
         case S_TIMEO: {
-            if (!timeo_enabled) { report_error_at(stmt->line, stmt->column, "ytd::timeo requires !#entryuse <timeo>"); break; }
+            if (!extlib_enabled) { report_error_at(stmt->line, stmt->column, "ytd::timeo requires !#entryuse <extlib>"); break; }
             Value duration_value = evaluate(stmt->as.expression, env);
             double seconds;
             if (!number_value(duration_value, &seconds, stmt->line)) break;
@@ -1627,6 +1660,21 @@ static Result execute(Stmt *stmt, Env *env) {
         case S_RETURN: return (Result){ .returned = true, .value = stmt->as.returned.value ? evaluate(stmt->as.returned.value, env) : nil_value() };
         case S_BREAK: return (Result){ .broke = true };
         case S_IF: return execute_list(truthy(evaluate(stmt->as.conditional.condition, env)) ? stmt->as.conditional.yes : stmt->as.conditional.no, env);
+        case S_LPDO: {
+            if (!extlib_enabled) { report_error_at(stmt->line, stmt->column, "lpdo requires !#entryuse <extlib>"); break; }
+            Result initialized = execute(stmt->as.lpdo.init, env);
+            if (initialized.returned || initialized.broke) return initialized;
+            size_t iterations = 0;
+            while (truthy(evaluate(stmt->as.lpdo.condition, env)) && !failed) {
+                if (++iterations > 1000000) { report_error(stmt->line, "loop iteration limit exceeded"); break; }
+                Result result = execute_list(stmt->as.lpdo.body, env);
+                if (result.returned) return result;
+                if (result.broke) break;
+                Result updated = execute(stmt->as.lpdo.update, env);
+                if (updated.returned || updated.broke) return updated;
+            }
+            break;
+        }
         case S_WHILE: {
             size_t iterations = 0;
             while (truthy(evaluate(stmt->as.loop.condition, env)) && !failed) {
@@ -1704,7 +1752,7 @@ int ypp_runtime_run_source(const char *source, const char *path) {
     inout_enabled = false;
     err_enabled = false;
     filsv_enabled = false;
-    timeo_enabled = false;
+    extlib_enabled = false;
     program_status = 0;
     if (!source) { report_error(1, "missing embedded source"); return 2; }
     Env *globals = new_env(NULL);
@@ -1716,7 +1764,7 @@ typedef struct {
     bool inout;
     bool err;
     bool filsv;
-    bool timeo;
+    bool extlib;
 } EntryValidationState;
 
 typedef struct {
@@ -1801,6 +1849,10 @@ static void semantic_collect_locals(Stmt *stmt, SemanticNames *locals) {
                 break;
             case S_WHILE:
                 semantic_collect_locals(stmt->as.loop.body, locals);
+                break;
+            case S_LPDO:
+                semantic_collect_locals(stmt->as.lpdo.init, locals);
+                semantic_collect_locals(stmt->as.lpdo.body, locals);
                 break;
             default: break;
         }
@@ -1896,6 +1948,13 @@ static bool semantic_check_statements(Stmt *stmt, const SemanticNames *parent, b
                 if (!semantic_check_expr(stmt->as.loop.condition, &locals) ||
                     !semantic_check_statements(stmt->as.loop.body, &locals, in_class)) goto invalid;
                 break;
+            case S_LPDO:
+                if (!stmt->as.lpdo.init || !stmt->as.lpdo.update ||
+                    !semantic_check_expr(stmt->as.lpdo.init->as.variable.value, &locals) ||
+                    !semantic_check_expr(stmt->as.lpdo.condition, &locals) ||
+                    !semantic_check_expr(stmt->as.lpdo.update->as.variable.value, &locals) ||
+                    !semantic_check_statements(stmt->as.lpdo.body, &locals, in_class)) goto invalid;
+                break;
             case S_MEMBER_ASSIGN:
                 if (!semantic_check_expr(stmt->as.member_assignment.object, &locals) ||
                     !semantic_check_expr(stmt->as.member_assignment.value, &locals)) goto invalid;
@@ -1933,7 +1992,7 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled,
         if (strcmp(name, "inout") == 0) entries->inout = true;
         else if (strcmp(name, "err") == 0) entries->err = true;
         else if (strcmp(name, "filsv") == 0) entries->filsv = true;
-        else if (strcmp(name, "timeo") == 0) entries->timeo = true;
+        else if (strcmp(name, "extlib") == 0) entries->extlib = true;
     }
 
     for (; stmt && !failed; stmt = stmt->next) {
@@ -1953,8 +2012,12 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled,
             report_error_at(stmt->line, stmt->column, "ytd::filsv requires !#entryuse <filsv>");
             return false;
         }
-        if (stmt->kind == S_TIMEO && !entries->timeo) {
-            report_error_at(stmt->line, stmt->column, "ytd::timeo requires !#entryuse <timeo>");
+        if (stmt->kind == S_TIMEO && !entries->extlib) {
+            report_error_at(stmt->line, stmt->column, "ytd::timeo requires !#entryuse <extlib>");
+            return false;
+        }
+        if (stmt->kind == S_LPDO && !entries->extlib) {
+            report_error_at(stmt->line, stmt->column, "lpdo requires !#entryuse <extlib>");
             return false;
         }
         if (stmt->kind == S_INCLUDE) {
@@ -2032,6 +2095,8 @@ static bool check_statement_imports(Stmt *stmt, unsigned depth, bool *y_enabled,
              !check_statement_imports(stmt->as.conditional.no, depth, y_enabled, entries))) return false;
         if (stmt->kind == S_WHILE &&
             !check_statement_imports(stmt->as.loop.body, depth, y_enabled, entries)) return false;
+        if (stmt->kind == S_LPDO &&
+            !check_statement_imports(stmt->as.lpdo.body, depth, y_enabled, entries)) return false;
     }
     return !failed;
 }
@@ -2094,7 +2159,7 @@ int ypp_runtime_main(int argc, char **argv) {
     inout_enabled = false;
     err_enabled = false;
     filsv_enabled = false;
-    timeo_enabled = false;
+    extlib_enabled = false;
     if (argc == 2 && strcmp(argv[1], "--version") == 0) {
         printf("YPP %s\n", YPP_VERSION);
         return 0;
