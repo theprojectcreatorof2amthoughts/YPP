@@ -392,25 +392,25 @@ std::string runtimeWrapperIR(const std::string& source, const std::string& path)
     const std::string encoded_path = llvmBytes(path);
     const bool is_entry = sourceDeclaresMain(source);
     std::ostringstream ir;
-    ir << "; LLVM IR registration unit for the full Y++ runtime\\n"
-       << "source_filename = \\"Y++ runtime compatibility wrapper\\"\\n"
-       << "declare i32 @ypp_runtime_register_source(ptr, ptr, i32)\\n"
+    ir << "; LLVM IR registration unit for the full Y++ runtime\n"
+       << "source_filename = \"Y++ runtime compatibility wrapper\"\n"
+       << "declare i32 @ypp_runtime_register_source(ptr, ptr, i32)\n"
        << "@.ypp.source = private unnamed_addr constant [" << source.size() + 1
-       << " x i8] c\\"" << encoded_source << "\\"\\n"
+       << " x i8] c\"" << encoded_source << "\"\n"
        << "@.ypp.path = private unnamed_addr constant [" << path.size() + 1
-       << " x i8] c\\"" << encoded_path << "\\"\\n"
-       << "define internal void @ypp_register_source() {\\nentry:\\n"
+       << " x i8] c\"" << encoded_path << "\"\n"
+       << "define internal void @ypp_register_source() {\nentry:\n"
        << "  %registered = call i32 @ypp_runtime_register_source(ptr getelementptr inbounds (["
        << source.size() + 1 << " x i8], ptr @.ypp.source, i32 0, i32 0), ptr getelementptr inbounds (["
-       << path.size() + 1 << " x i8], ptr @.ypp.path, i32 0, i32 0), i32 " << (is_entry ? 1 : 0) << ")\\n"
-       << "  ret void\\n}\\n"
+       << path.size() + 1 << " x i8], ptr @.ypp.path, i32 0, i32 0), i32 " << (is_entry ? 1 : 0) << ")\n"
+       << "  ret void\n}\n"
        << "@llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] "
-       << "[{ i32, ptr, ptr } { i32 65535, ptr @ypp_register_source, ptr null }]\\n";
+       << "[{ i32, ptr, ptr } { i32 65535, ptr @ypp_register_source, ptr null }]\n";
     if (is_entry) {
-        ir << "declare i32 @ypp_runtime_run_registered_sources()\\n"
-           << "define i32 @main() {\\nentry:\\n"
-           << "  %status = call i32 @ypp_runtime_run_registered_sources()\\n"
-           << "  ret i32 %status\\n}\\n";
+        ir << "declare i32 @ypp_runtime_run_registered_sources()\n"
+           << "define i32 @main() {\nentry:\n"
+           << "  %status = call i32 @ypp_runtime_run_registered_sources()\n"
+           << "  ret i32 %status\n}\n";
     }
     return ir.str();
 }
