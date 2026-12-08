@@ -52,19 +52,8 @@ else()
     target_compile_options(ypp_frontend PRIVATE -Wall -Wextra -Wpedantic)
     target_compile_options(ylangpp PRIVATE -Wall -Wextra -Wpedantic)
 endif()
-if(WIN32)
-    set(YPP_USER_RUNTIME_DIR "$ENV{USERPROFILE}/.y++/runtime")
-else()
-    set(YPP_USER_RUNTIME_DIR "$ENV{HOME}/.y++/runtime")
-endif()
-add_custom_target(ypp_runtime_user_install ALL
-    COMMAND "${CMAKE_COMMAND}" -E make_directory "${YPP_USER_RUNTIME_DIR}"
-    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-            "$<TARGET_FILE:ypp_runtime>" "${YPP_USER_RUNTIME_DIR}/$<TARGET_FILE_NAME:ypp_runtime>"
-    DEPENDS ypp_runtime
-    COMMENT "Installing Y++ runtime into the current user's ~/.y++/runtime")
 
 install(TARGETS ylangpp gypp RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(TARGETS ypp_runtime ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+install(TARGETS ypp_runtime ARCHIVE DESTINATION "ylib/runtime")
 install(FILES include/ypp/bridge.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/ypp")
 install(FILES include/y_module.h DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
