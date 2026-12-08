@@ -26,6 +26,7 @@ Requires a C11 compiler, a C++20 compiler, GNU Make or CMake 3.20+.
 
 ~~~sh
 make
+sudo make install
 ./ylang++ examples/hello.ysrpp
 ./ylang++ tests/runtime.ysrpp
 ./ylang++ --check examples/hello.ysrpp
@@ -40,7 +41,7 @@ gy++ tests/native/hello.ysrpp -o hello-native
 ./hello-native
 ~~~
 
-The `gy++` compiler uses `clang++` by default as its LLVM IR assembler/linker (override with `LLVM_CLANGXX` or `--clang++ PATH`). Its fast path lowers the currently implemented native subset directly to LLVM IR: top-level `dodef` functions, numeric `stash` locals, arithmetic and comparison expressions, function calls, `give`, `stat`, and `ytd::yout`. When a valid program uses features not yet lowered directly (including `.hlypp` imports, top-level initialization, string variables and operations, conditionals, loops, classes, and other runtime features), `gy++` validates it with the Y++ runtime and emits a small LLVM IR entry point containing the source and calling the statically linked Y++ runtime. This compatibility path preserves the interpreter semantics and lets full runtime-supported programs produce native executables, but advanced operations are interpreted by the embedded runtime rather than individually lowered into LLVM instructions. There is no `gypp_codegen` executable or generated C source stage. With `-c`, `gy++` emits a platform-native relocatable `.ysro`; linking objects through `gy++` includes the runtime archive so compatibility objects resolve correctly. Set `GYPP_RUNTIME_LIBRARY` if the archive is outside its configured build or install location. The `.ysro` format follows the host object format (ELF on Linux, COFF on Windows).
+The `gy++` compiler uses `clang++` by default as its LLVM IR assembler/linker (override with `LLVM_CLANGXX` or `--clang++ PATH`). Its fast path lowers the currently implemented native subset directly to LLVM IR: top-level `dodef` functions, numeric `stash` locals, arithmetic and comparison expressions, function calls, `give`, `stat`, and `ytd::yout`. When a valid program uses features not yet lowered directly (including `.hlypp` imports, top-level initialization, string variables and operations, conditionals, loops, classes, and other runtime features), `gy++` validates it with the Y++ runtime and emits a small LLVM IR entry point containing the source and calling the statically linked Y++ runtime. This compatibility path preserves the interpreter semantics and lets full runtime-supported programs produce native executables, but advanced operations are interpreted by the embedded runtime rather than individually lowered into LLVM instructions. There is no `gypp_codegen` executable or generated C source stage. With `-c`, `gy++` emits a platform-native relocatable `.ysro`; linking objects through `gy++` includes the runtime archive so compatibility objects resolve correctly. The Y++ runtime archive is installed at `/usr/ylib/runtime/libypp_runtime.a` by `sudo make install`; `gy++` searches that system location automatically. Set `GYPP_RUNTIME_LIBRARY` to override the runtime archive path. The `.ysro` format follows the host object format (ELF on Linux, COFF on Windows).
 
 CMake:
 
