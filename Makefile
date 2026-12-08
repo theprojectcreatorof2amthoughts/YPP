@@ -4,13 +4,17 @@ AR ?= ar
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic
 CXXFLAGS ?= -std=c++20 -O2 -Wall -Wextra -Wpedantic
 CPPFLAGS ?= -Iinclude -Isrc
+PREFIX ?= /usr
+BINDIR ?= $(PREFIX)/bin
+LIBDIR ?= $(PREFIX)/ylib/runtime
+INCLUDEDIR ?= $(PREFIX)/include
 LDFLAGS ?=
 ifeq ($(OS),Windows_NT)
 DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer test-numeric-types test-unused-variable-warnings FORCE
+.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer test-numeric-types test-unused-variable-warnings FORCE install install-runtime
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -18,8 +22,8 @@ EMBEDDER := $(BUILD_DIR)/embed_hlypp
 EMBEDDED_SOURCE := $(BUILD_DIR)/embedded_libraries.c
 C_OBJECTS := $(BUILD_DIR)/runtime.o $(BUILD_DIR)/memory.o $(BUILD_DIR)/file_io.o $(BUILD_DIR)/embedded_libraries.o
 CPP_OBJECTS := $(BUILD_DIR)/main.o $(BUILD_DIR)/lexer.o $(BUILD_DIR)/parser.o
-RUNTIME_INSTALL_DIR ?= $(HOME)/.y++/runtime
-all: ylang++ gy++ install-runtime
+RUNTIME_INSTALL_DIR ?= $(LIBDIR)
+all: ylang++ gy++
 help:
 	@echo "YLANG++ build targets:"
 	@echo "  make              Build YLANG++ and the gy++ native compiler"
@@ -64,11 +68,17 @@ $(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp 
 gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) $(BUILD_DIR)/libypp_runtime.a
 	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
 
-.PHONY: install-runtime
+.PHONY: install install-runtime
+install: all
+	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(LIBDIR) $(DESTDIR)$(INCLUDEDIR)/ypp
+	install -m 755 ylang++ gy++ $(DESTDIR)$(BINDIR)/
+	install -m 644 $(BUILD_DIR)/libypp_runtime.a $(DESTDIR)$(LIBDIR)/libypp_runtime.a
+	install -m 644 include/ypp/bridge.h $(DESTDIR)$(INCLUDEDIR)/ypp/bridge.h
+	install -m 644 include/y_module.h $(DESTDIR)$(INCLUDEDIR)/y_module.h
+
 install-runtime: $(BUILD_DIR)/libypp_runtime.a
-	@mkdir -p "$(RUNTIME_INSTALL_DIR)"
-	@cp "$(BUILD_DIR)/libypp_runtime.a" "$(RUNTIME_INSTALL_DIR)/libypp_runtime.a"
-	@echo "Installed Y++ runtime: $(RUNTIME_INSTALL_DIR)/libypp_runtime.a"
+	install -d $(DESTDIR)$(RUNTIME_INSTALL_DIR)
+	install -m 644 $(BUILD_DIR)/libypp_runtime.a $(DESTDIR)$(RUNTIME_INSTALL_DIR)/libypp_runtime.a
 
 test-runtime-install: all
 	@sh tests/test_runtime_install.sh
