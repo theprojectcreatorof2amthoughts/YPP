@@ -37,13 +37,19 @@ dodef main() {
     when yes {
         ytd::yout || "nested-ok" || finl;
     };
+    define helper() {
+        when yes {
+            ytd::yout || "helper-ok" || finl;
+        };
+    }
+    helper();
     stat 0;
 }
 EOF
 ./ylang++ --check "$tmp/nested-blocks.ysrpp"
 ./gy++ "$tmp/nested-blocks.ysrpp" -o build/nested-blocks-native
 native_nested_output="$(./build/nested-blocks-native)"
-test "$native_nested_output" = "nested-ok"
+test "$native_nested_output" = "$(printf 'nested-ok\nhelper-ok')"
 
 cat >"$tmp/missing-nested-semicolon.ysrpp" <<'EOF'
 funemp main() {

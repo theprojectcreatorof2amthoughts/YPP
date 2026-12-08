@@ -10,7 +10,7 @@ Y++ is the C++-inspired member of the Y language family. It shares selected Y_ v
 dodef main() {
     ytd::yout || "Hello, world!" || finl;
     stat 0;
-};
+}
 ~~~
 
 Top-level statements and imports are processed first. If a top-level `dodef main()` exists, Y++ invokes it automatically once initialization is complete. The automatic entry function must take no parameters. Programs may still use top-level statements without declaring `main`.
