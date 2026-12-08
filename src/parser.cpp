@@ -102,26 +102,34 @@ Node Parser::parseFunction() {
             if (depth) n.expression.push_back(std::move(t));
         }
     } else error(peek(), "expected '(' after function name");
-    if (check(TokenKind::LeftBrace)) n.children = parseBlock().children;
-    else error(peek(), "expected function body");
+    if (check(TokenKind::LeftBrace)) {
+        n.children = parseBlock().children;
+        consume(TokenKind::Semicolon, "expected ';' after function body");
+    } else error(peek(), "expected function body");
     return n;
 }
 Node Parser::parseConditional() {
     Node n; n.kind = NodeKind::Conditional; n.location = advance().location;
     n.expression = collectParenthesized();
-    if (check(TokenKind::LeftBrace)) n.children = parseBlock().children;
-    else error(peek(), "expected block after when condition");
+    if (check(TokenKind::LeftBrace)) {
+        n.children = parseBlock().children;
+        consume(TokenKind::Semicolon, "expected ';' after when block");
+    } else error(peek(), "expected block after when condition");
     if (matchWord("else")) {
-        if (check(TokenKind::LeftBrace)) n.alternative = parseBlock().children;
-        else error(peek(), "expected block after else");
+        if (check(TokenKind::LeftBrace)) {
+            n.alternative = parseBlock().children;
+            consume(TokenKind::Semicolon, "expected ';' after else block");
+        } else error(peek(), "expected block after else");
     }
     return n;
 }
 Node Parser::parseLoop() {
     Node n; n.kind = NodeKind::Loop; n.location = advance().location;
     n.expression = collectParenthesized();
-    if (check(TokenKind::LeftBrace)) n.children = parseBlock().children;
-    else error(peek(), "expected block after repeatwhile condition");
+    if (check(TokenKind::LeftBrace)) {
+        n.children = parseBlock().children;
+        consume(TokenKind::Semicolon, "expected ';' after repeatwhile block");
+    } else error(peek(), "expected block after repeatwhile condition");
     return n;
 }
 Node Parser::parseOutput() {

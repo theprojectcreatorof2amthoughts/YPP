@@ -3,4 +3,4 @@
 
 funemp main() {
     stat 0;
-}
+};

@@ -10,7 +10,7 @@ Y++ is the C++-inspired member of the Y language family. It shares selected Y_ v
 dodef main() {
     ytd::yout || "Hello, world!" || finl;
     stat 0;
-}
+};
 ~~~
 
 Top-level statements and imports are processed first. If a top-level `dodef main()` exists, Y++ invokes it automatically once initialization is complete. The automatic entry function must take no parameters. Programs may still use top-level statements without declaring `main`.
@@ -36,18 +36,18 @@ stash variable = expression
 dodef function_name(parameter, ...) {
     define local_helper(parameter, ...) {
         statements;
-    }
+    };
     statements;
-}
+};
 when condition {
     statements;
-} else {
+}; else {
     statements;
-}
+};
 repeatwhile condition {
     statements;
-}
-funemp function_name(parameter, ...) { ... }
+};
+funemp function_name(parameter, ...) { ... };
 give [expression]
 defer cleanup_call(arguments)
 escape
@@ -60,7 +60,7 @@ stash value = memread(!$buffer, index)
 
 `defer expression;` schedules an expression (normally a cleanup function call) for the end of the current function invocation. Deferred expressions run in last-in, first-out order and still run when the function exits early with `give;` or `give expression;`. A function's deferred cleanups run after its body returns; defers registered by a cleanup function are also drained before that cleanup completes. `defer` is function-scoped, not block-scoped, and is not a substitute for deterministic object destructors or full RAII.
 
-Every function, conditional, loop, and class body in modern Y++ source files (including `.ysrpp`, `.hlypp`, and `.yaq`) must use `{` and `}`; brace-free `doit`/`execute`/`done` blocks are syntax errors. The older block form is retained only when loading legacy `.ysrc` modules. Statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop. Top-level value-returning functions use `dodef`; no-value functions use `funemp`, which behaves like C++ `void`. `funemp` functions may use `give;` to exit early, but `give expression;` is rejected. A `define` helper may only be declared inside a `dodef` or `funemp` function and is local to that function invocation. Class methods and constructors retain `define` inside class bodies. A `.hlypp` header library may also declare `define` helpers at file scope.
+Every modern block in `.ysrpp`, `.hlypp`, and `.yaq` source must end with a semicolon immediately after its closing brace: `};`. This applies to function bodies, class bodies, `when` and `else` branches, and `repeatwhile` loops. In a conditional, write `}; else {` so the first block is terminated before `else`. Brace-free `doit`/`execute`/`done` blocks are syntax errors. Legacy `.ysrc` block syntax remains unchanged. Ordinary statements may be separated by newlines or semicolons. `##` begins a line comment. `give` returns from the current function; `escape` exits the nearest active loop. Top-level value-returning functions use `dodef`; no-value functions use `funemp`, which behaves like C++ `void`. `funemp` functions may use `give;` to exit early, but `give expression;` is rejected. A `define` helper may only be declared inside a `dodef` or `funemp` function and is local to that function invocation. Class methods and constructors retain `define` inside class bodies. A `.hlypp` header library may also declare `define` helpers at file scope.
 
 ## Classes and objects
 
@@ -70,19 +70,19 @@ class Counter {
 
     define init(start) {
         this.value = start;
-    }
+    };
 
     define add(amount) {
         this.value = this.value + amount;
         give this.value;
-    }
+    };
 };
 
 class BonusCounter extends Counter {
     define add(amount) {
         this.value = this.value + amount * 2;
         give this.value;
-    }
+    };
 };
 
 stash counter = Counter(10)

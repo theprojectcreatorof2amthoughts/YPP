@@ -18,7 +18,7 @@ cat >"$tmp/error.ysrpp" <<'EOF'
 dodef main() {
     ytd::yerr || "failure";
     stat 1;
-}
+};
 EOF
 set +e
 "$root/ylang++" "$tmp/error.ysrpp" >"$tmp/status-out.txt" 2>"$tmp/status-err.txt"
@@ -35,7 +35,7 @@ dodef main() {
     lineread(ytd::yin || "What is your name?: " || name;);
     ytd::yout || "Hello, " || name || finl;
     stat 0;
-}
+};
 EOF
 printf 'Ada\n' | "$root/ylang++" "$tmp/lineread.ysrpp" >"$tmp/lineread-out.txt"
 grep -q '^What is your name?: Hello, Ada$' "$tmp/lineread-out.txt"

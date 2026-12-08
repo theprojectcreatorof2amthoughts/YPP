@@ -2,59 +2,59 @@
 dodef mathx_factorial(n) {
     when n < 0 {
         give void
-    }
+    };
     when n <= 1 {
         give 1
-    }
+    };
     give n * mathx_factorial(n - 1)
-}
+};
 
 dodef mathx_gcd(a, b) {
     when b == 0 {
         give abs(a)
-    }
+    };
     give mathx_gcd(b, a % b)
-}
+};
 
 dodef mathx_lcm(a, b) {
     when a == 0 both b == 0 {
         give 0
-    }
+    };
     give abs((a / mathx_gcd(a, b)) * b)
-}
+};
 
 dodef mathx_is_even(n) {
     give n % 2 == 0
-}
+};
 
 dodef mathx_is_odd(n) {
     give n % 2 ~= 0
-}
+};
 
 dodef mathx_is_prime(n) {
     when n < 2 {
         give no
-    }
+    };
     when n == 2 {
         give yes
-    }
+    };
     when n % 2 == 0 {
         give no
-    }
+    };
     stash divisor = 3
     repeatwhile divisor <= sqrt(n) {
         when n % divisor == 0 {
             give no
-        }
+        };
         divisor = divisor + 2
-    }
+    };
     give yes
-}
+};
 
 dodef mathx_fibonacci(index) {
     when index < 0 {
         give void
-    }
+    };
     stash a = 0
     stash b = 1
     stash i = 0
@@ -63,17 +63,17 @@ dodef mathx_fibonacci(index) {
         a = b
         b = next_value
         i = i + 1
-    }
+    };
     give a
-}
+};
 
 dodef mathx_map_range(value, input_min, input_max, output_min, output_max) {
     when input_max == input_min {
         give void
-    }
+    };
     give output_min + (value - input_min) * (output_max - output_min) / (input_max - input_min)
-}
+};
 
 dodef mathx_approximately(a, b, tolerance) {
     give abs(a - b) <= abs(tolerance)
-}
+};

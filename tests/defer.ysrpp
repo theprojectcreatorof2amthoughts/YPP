@@ -2,13 +2,13 @@
 
 funemp cleanup(label) {
     ytd::yout || label || finl;
-}
+};
 
 class Resource {
     define init(label) {
         defer cleanup(label);
         ytd::yout || "constructing" || finl;
-    }
+    };
 };
 
 funemp work() {
@@ -16,11 +16,11 @@ funemp work() {
     defer cleanup("second");
     ytd::yout || "body" || finl;
     give;
-}
+};
 
 dodef main() {
     Resource("constructor");
     work();
     defer cleanup("main");
     stat 0;
-}
+};

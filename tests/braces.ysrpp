@@ -4,12 +4,12 @@ funemp main() {
     stash value = 0;
     when yes {
         value = value + 1;
-    } else {
+    }; else {
         value = 99;
-    }
+    };
     repeatwhile value < 3 {
         value = value + 1;
-    }
+    };
     ytd::yout || value || finl;
     stat 0;
-}
+};

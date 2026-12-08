@@ -15,7 +15,7 @@ check_rejected() {
     source="$1"
     message="$2"
     if ./ylang++ --check "$source" >"$tmp" 2>&1; then
-        echo "expected $source to be rejected for missing braces" >&2
+        echo "expected $source to be rejected for invalid block syntax" >&2
         exit 1
     fi
     grep -q "$message" "$tmp"
@@ -28,5 +28,7 @@ check_rejected tests/invalid_unbraced_header.ysrpp "modern Y++ functions require
 grep -q "invalid_unbraced_header.hlypp:1: error:" "$tmp"
 grep -q "| define old_header_helper()" "$tmp"
 grep -q "| *\\^" "$tmp"
+check_rejected tests/invalid_missing_function_semicolon.ysrpp "expected ';' after function body"
+check_rejected tests/invalid_missing_when_semicolon.ysrpp "expected ';' after when block"
 
 echo "Y++ mandatory brace syntax: ok"

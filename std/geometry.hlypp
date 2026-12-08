@@ -1,20 +1,20 @@
 ## 2D geometry helpers, now using brace-based declarations.
 dodef distance2d(x1, y1, x2, y2) {
     give hypot(x2 - x1, y2 - y1);
-}
+};
 class Point2D {
     stash x = 0;
     stash y = 0;
     define init(x_value, y_value) {
         this.x = x_value;
         this.y = y_value;
-    }
+    };
     define distance_to(other) {
         give sqrt((other.x - this.x) ** 2 + (other.y - this.y) ** 2);
-    }
+    };
     define translated(dx, dy) {
         give Point2D(this.x + dx, this.y + dy);
-    }
+    };
 };
 class Circle2D {
     stash x = 0;
@@ -24,14 +24,14 @@ class Circle2D {
         this.x = x_value;
         this.y = y_value;
         this.radius = radius_value;
-    }
+    };
     define area() {
         give 3.141592653589793 * this.radius ** 2;
-    }
+    };
     define circumference() {
         give 2 * 3.141592653589793 * this.radius;
-    }
+    };
     define contains(point) {
         give sqrt((point.x - this.x) ** 2 + (point.y - this.y) ** 2) <= this.radius;
-    }
+    };
 };

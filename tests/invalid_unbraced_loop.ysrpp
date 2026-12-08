@@ -2,4 +2,4 @@ dodef main() {
     repeatwhile no execute
         stat 1
     done
-}
+};

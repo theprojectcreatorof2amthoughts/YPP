@@ -10,7 +10,7 @@ DL_LIBS ?=
 else
 DL_LIBS ?= -ldl
 endif
-.PHONY: all clean libraries help test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple test-math-entry test-defer FORCE
+.PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-timeo test-target-triple test-math-entry test-defer FORCE
 .DEFAULT_GOAL := all
 HLYPP_FILES := $(shell find std -type f -name '*.hlypp' -not -path '*/.git/*' -not -path '*/build/*' 2>/dev/null | LC_ALL=C sort)
 BUILD_DIR := build
@@ -18,7 +18,8 @@ EMBEDDER := $(BUILD_DIR)/embed_hlypp
 EMBEDDED_SOURCE := $(BUILD_DIR)/embedded_libraries.c
 C_OBJECTS := $(BUILD_DIR)/runtime.o $(BUILD_DIR)/memory.o $(BUILD_DIR)/file_io.o $(BUILD_DIR)/embedded_libraries.o
 CPP_OBJECTS := $(BUILD_DIR)/main.o $(BUILD_DIR)/lexer.o $(BUILD_DIR)/parser.o
-all: ylang++ gy++
+RUNTIME_INSTALL_DIR ?= $(HOME)/.y++/runtime
+all: ylang++ gy++ install-runtime
 help:
 	@echo "YLANG++ build targets:"
 	@echo "  make              Build YLANG++ and the gy++ native compiler"
@@ -62,6 +63,15 @@ $(BUILD_DIR)/gypp.o: tools/gypp.cpp include/ypp/lexer.hpp include/ypp/token.hpp 
 
 gy++: $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) $(BUILD_DIR)/libypp_runtime.a
 	$(CXX) -o '$@' $(BUILD_DIR)/gypp.o $(BUILD_DIR)/lexer.o $(C_OBJECTS) -lm $(DL_LIBS) $(LDFLAGS)
+
+.PHONY: install-runtime
+install-runtime: $(BUILD_DIR)/libypp_runtime.a
+	@mkdir -p "$(RUNTIME_INSTALL_DIR)"
+	@cp "$(BUILD_DIR)/libypp_runtime.a" "$(RUNTIME_INSTALL_DIR)/libypp_runtime.a"
+	@echo "Installed Y++ runtime: $(RUNTIME_INSTALL_DIR)/libypp_runtime.a"
+
+test-runtime-install: all
+	@sh tests/test_runtime_install.sh
 
 test-native: gy++ ylang++
 	@mkdir -p $(BUILD_DIR)

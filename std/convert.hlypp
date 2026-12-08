@@ -1,50 +1,50 @@
 ## Unit conversions. Functions use descriptive names and modern braces.
 dodef convert_celsius_to_fahrenheit(celsius) {
     give celsius * 9 / 5 + 32;
-}
+};
 dodef convert_fahrenheit_to_celsius(fahrenheit) {
     give (fahrenheit - 32) * 5 / 9;
-}
+};
 dodef convert_km_to_miles(kilometers) {
     give kilometers * 0.621371192237334;
-}
+};
 dodef convert_miles_to_km(miles) {
     give miles / 0.621371192237334;
-}
+};
 dodef convert_kg_to_pounds(kilograms) {
     give kilograms * 2.204622621848776;
-}
+};
 dodef convert_pounds_to_kg(pounds) {
     give pounds / 2.204622621848776;
-}
+};
 dodef convert_hours_to_seconds(hours) {
     give hours * 3600;
-}
+};
 dodef convert_minutes_to_seconds(minutes) {
     give minutes * 60;
-}
+};
 dodef convert_seconds_to_minutes(seconds) {
     give seconds / 60;
-}
+};
 dodef convert_degrees_to_radians(degrees_value) {
     give radians(degrees_value);
-}
+};
 dodef convert_radians_to_degrees(radians_value) {
     give degrees(radians_value);
-}
+};
 class Temperature {
     stash celsius = 0;
     define init(value) {
         this.celsius = value;
-    }
+    };
     define fahrenheit() {
         give convert_celsius_to_fahrenheit(this.celsius);
-    }
+    };
     define kelvin() {
         give this.celsius + 273.15;
-    }
+    };
     define set_celsius(value) {
         this.celsius = value;
         give this;
-    }
+    };
 };

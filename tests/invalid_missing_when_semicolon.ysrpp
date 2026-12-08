@@ -1,0 +1,7 @@
+funemp main() {
+    when yes {
+        stat 0;
+    } else {
+        stat 1;
+    };
+};
