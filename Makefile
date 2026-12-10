@@ -15,7 +15,7 @@ else
 DL_LIBS ?= -ldl
 endif
 .PHONY: test-bare-function-call
- test-bare-function-call: all
+test-bare-function-call: all
 	@sh tests/test_bare_function_call.sh
 
 .PHONY: all clean libraries help test-runtime-install test-diagnostics test-ypp-identity test-funemp test-braces test-entry-validation test-undefined-names test-extlib test-target-triple test-math-entry test-defer test-numeric-types test-unused-variable-warnings FORCE install install-runtime
