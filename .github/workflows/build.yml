@@ -37,6 +37,8 @@ jobs:
         run: make test-modern-headers
       - name: Y++ funemp function test
         run: sh tests/test_funemp.sh
+      - name: Y++ bare zero-argument function call test
+        run: make test-bare-function-call
       - name: Y++ mandatory brace syntax test
         run: make test-braces
       - name: Legacy input directive test
