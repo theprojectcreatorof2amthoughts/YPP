@@ -296,8 +296,8 @@ private:
                 fail(peek(),"function '"+name+"' requires arguments and cannot be called without parentheses");
                 return false;
             }
-            if(name=="main") body_<<"  call i32 @main()\\n";
-            else body_<<"  call double @"<<name<<"()\\n";
+            if(name=="main") body_<<"  call i32 @main()\n";
+            else body_<<"  call double @"<<name<<"()\n";
             calls_.emplace(name,0);
             return true;
         }
