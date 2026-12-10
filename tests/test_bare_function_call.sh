@@ -5,10 +5,10 @@ trap 'rm -rf "$tmp"' EXIT
 
 cat > "$tmp/bare_call.ysrpp" <<'EOF'
 !#entryuse <inout>
+dodef helper() {
+    ytd::yout || "bare-call-ok" || finl;
+};
 dodef main() {
-    define helper() {
-        ytd::yout || "bare-call-ok" || finl;
-    };
     helper;
 };
 EOF
