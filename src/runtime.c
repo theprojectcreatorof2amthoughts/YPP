@@ -2014,6 +2014,16 @@ static bool semantic_check_statements(Stmt *stmt, const SemanticNames *parent, b
             case S_ERROR_OUTPUT:
             case S_STATUS:
             case S_TIMEO:
+                /* In separately compiled objects, a bare identifier statement
+                   is a zero-argument function call. Its definition may live in
+                   another source unit and be resolved when the objects link. */
+                if (stmt->kind == S_EXPR &&
+                    stmt->as.expression &&
+                    stmt->as.expression->kind == E_VARIABLE &&
+                    semantic_allow_external_calls &&
+                    !semantic_known(&locals, stmt->as.expression->as.name)) {
+                    break;
+                }
                 if (!semantic_check_expr(stmt->as.expression, &locals)) goto invalid;
                 break;
             case S_RETURN:
