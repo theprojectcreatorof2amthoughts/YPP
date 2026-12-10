@@ -206,6 +206,7 @@ private:
         if(fn.is_main && !fn.params.empty()) { fail(peek(),"main must not declare parameters"); return false; }
         if(!expect(ypp::TokenKind::LeftBrace,"expected '{' before function body")) return false;
         function_names_.insert(fn.name);
+        function_arities_[fn.name] = fn.params.size();
         body_.str(""); body_.clear(); variables_.clear(); terminated_=false; temp_id_=0;
         body_<<"define "<<(fn.is_main?"i32":"double")<<" @"<<fn.name<<"(";
         for(std::size_t i=0;i<fn.params.size();++i) { if(i) body_<<", "; body_<<"double %arg"<<i; }
@@ -279,6 +280,26 @@ private:
             runtime_fallback_required_ = true;
             fail(peek(),"statement requires the full Y++ runtime");
             return false;
+        }
+        if(check(ypp::TokenKind::Identifier) &&
+           peek(1).kind==ypp::TokenKind::Semicolon &&
+           !variables_.count(peek().lexeme)) {
+            const auto name=advance().lexeme;
+            advance();
+            auto function=function_arities_.find(name);
+            if(function==function_arities_.end()) {
+                runtime_fallback_required_=true;
+                fail(peek(),"bare function calls to imported or external functions require the full Y++ runtime");
+                return false;
+            }
+            if(function->second!=0) {
+                fail(peek(),"function '"+name+"' requires arguments and cannot be called without parentheses");
+                return false;
+            }
+            if(name=="main") body_<<"  call i32 @main()\\n";
+            else body_<<"  call double @"<<name<<"()\\n";
+            calls_.emplace(name,0);
+            return true;
         }
         if(check(ypp::TokenKind::Identifier)) {
             Value v; if(!parseExpression(v,0)) return false;
@@ -356,6 +377,7 @@ private:
     bool runtime_fallback_required_{false};
     std::ostringstream body_;
     std::map<std::string,std::size_t> calls_;
+    std::map<std::string,std::size_t> function_arities_;
     std::set<std::string> function_names_;
     std::map<std::string,std::string> variables_;
     std::vector<std::string> strings_;
