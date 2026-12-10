@@ -1497,7 +1497,18 @@ static Result execute(Stmt *stmt, Env *env) {
             if (slot) *slot = value; else define_value(env, stmt->as.variable.name, value);
             break;
         }
-        case S_EXPR: (void)evaluate(stmt->as.expression, env); break;
+        case S_EXPR:
+            if (stmt->as.expression && stmt->as.expression->kind == E_VARIABLE) {
+                Value *candidate = find_value(env, stmt->as.expression->as.name);
+                if (candidate && candidate->kind == V_FUNCTION) {
+                    Expr invocation = { .kind = E_CALL, .line = stmt->line, .column = stmt->column };
+                    invocation.as.call.callee = stmt->as.expression;
+                    (void)call_function(&invocation, env);
+                    break;
+                }
+            }
+            (void)evaluate(stmt->as.expression, env);
+            break;
         case S_OUTPUT: write_value(stdout, evaluate(stmt->as.expression, env)); fputc('\n', stdout); break;
         case S_STREAM_OUTPUT:
             if (!inout_enabled) { report_error_at(stmt->line, stmt->column, "ytd::yout requires !#entryuse <inout>"); break; }
